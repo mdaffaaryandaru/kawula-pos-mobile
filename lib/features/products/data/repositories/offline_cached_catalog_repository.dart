@@ -6,29 +6,36 @@ import 'package:kawula_pos/features/products/domain/repositories/catalog_reposit
 import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
 import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
 import 'package:kawula_pos/features/offline/data/cache/run_with_network_cache.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 
 class OfflineCachedCatalogRepository implements CatalogRepository {
   const OfflineCachedCatalogRepository(
     this._delegate,
     this._cache, {
     this.offlineTransactionsDao,
+    this.salesModeController,
   });
 
   final CatalogRepository _delegate;
   final OfflineMasterDataCache _cache;
   final OfflineTransactionsDao? offlineTransactionsDao;
+  final OfflineSalesModeController? salesModeController;
 
   @override
   Future<List<CatalogProduct>> getProducts() => runWithNetworkCache(
     request: () async {
       final products = await _delegate.getProducts();
-      await _cache.save(
-        cacheType: 'catalog_products',
-        dataKey: 'all',
-        payload: products
-            .map((product) => CatalogProductModel.fromEntity(product).toJson())
-            .toList(growable: false),
-      );
+      if (_cache.isScoped) {
+        await _cache.save(
+          cacheType: 'catalog_products',
+          dataKey: 'all',
+          payload: products
+              .map(
+                (product) => CatalogProductModel.fromEntity(product).toJson(),
+              )
+              .toList(growable: false),
+        );
+      }
       return _applyOfflineStockEstimate(products);
     },
     readCache: () async {
@@ -53,7 +60,7 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
           .toList(growable: false);
       return _applyOfflineStockEstimate(products);
     },
-    skipRequest: _cache.shouldUseOfflineData,
+    skipRequest: _cache.shouldUseOfflineSalesData(salesModeController),
     onNetworkFailure: _cache.markOffline,
     onRequestSuccess: _cache.markOnline,
   );
@@ -62,19 +69,21 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
   Future<List<ProductCategory>> getCategories() => runWithNetworkCache(
     request: () async {
       final categories = await _delegate.getCategories();
-      await _cache.save(
-        cacheType: 'catalog_categories',
-        dataKey: 'all',
-        payload: categories
-            .map(
-              (category) => CatalogCategoryModel(
-                id: category.id,
-                name: category.name,
-                isActive: category.isActive,
-              ).toJson(),
-            )
-            .toList(growable: false),
-      );
+      if (_cache.isScoped) {
+        await _cache.save(
+          cacheType: 'catalog_categories',
+          dataKey: 'all',
+          payload: categories
+              .map(
+                (category) => CatalogCategoryModel(
+                  id: category.id,
+                  name: category.name,
+                  isActive: category.isActive,
+                ).toJson(),
+              )
+              .toList(growable: false),
+        );
+      }
       return categories;
     },
     readCache: () async {
@@ -98,7 +107,7 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
           })
           .toList(growable: false);
     },
-    skipRequest: _cache.shouldUseOfflineData,
+    skipRequest: _cache.shouldUseOfflineSalesData(salesModeController),
     onNetworkFailure: _cache.markOffline,
     onRequestSuccess: _cache.markOnline,
   );

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/offline/data/database/app_database.dart';
 import 'package:kawula_pos/features/offline/data/database/daos/cached_records_dao.dart';
 import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
@@ -35,6 +36,8 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
   OfflineNetworkStatus get networkStatus => status;
   bool get isOfflineKnown => networkStatus == OfflineNetworkStatus.offline;
   bool get shouldUseOfflineData => networkStatus != OfflineNetworkStatus.online;
+  bool shouldUseOfflineSalesData([OfflineSalesModeController? controller]) =>
+      controller?.mode == OfflineSalesMode.forceOffline || shouldUseOfflineData;
 
   @override
   void markOffline() {

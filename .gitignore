@@ -57,6 +57,20 @@ key.jks
 android/key.properties
 
 test/
+!test/
+test/*
+!test/offline_sales_mode_controller_test.dart
+!test/catalog_sales_mode_toggle_test.dart
+!test/offline_transaction_queue_page_test.dart
+!test/features/
+test/features/*
+!test/features/transactions/
+test/features/transactions/*
+!test/features/transactions/data/
+test/features/transactions/data/*
+!test/features/transactions/data/services/
+test/features/transactions/data/services/*
+!test/features/transactions/data/services/offline_transaction_sync_service_test.dart
 
 
 # FVM Version Cache

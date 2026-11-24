@@ -91,6 +91,7 @@ class OfflineSalesTab extends StatelessWidget {
         offlineTransactionSyncService: offlineTransactionSyncService,
         autoCloseSettingsProvider: autoCloseSettingsProvider,
         offlineNetworkStatusController: networkStatus,
+        salesModeController: scope.salesModeController,
         onOpenOfflineReconciliation:
             admin.role == 'Admin' &&
                 offlineTransactionReconciliation != null &&

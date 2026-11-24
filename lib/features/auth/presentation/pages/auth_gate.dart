@@ -15,6 +15,7 @@ import 'package:kawula_pos/features/dashboard/application/admin_dependencies.dar
 import 'package:kawula_pos/features/dashboard/presentation/pages/admin_navigation_page.dart';
 import 'package:kawula_pos/features/dashboard/presentation/pages/cashier_navigation_page.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/auto_close_settings_provider.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
@@ -31,6 +32,7 @@ class AuthGate extends StatelessWidget {
     required this.balancesRepository,
     required this.autoCloseSettingsProvider,
     this.offlineNetworkStatusController,
+    this.offlineSalesModeController,
     this.offlineTransactionSyncService,
   });
 
@@ -41,39 +43,69 @@ class AuthGate extends StatelessWidget {
   final BalancesRepository balancesRepository;
   final AutoCloseSettingsProvider autoCloseSettingsProvider;
   final OfflineNetworkStatusController? offlineNetworkStatusController;
+  final OfflineSalesModeController? offlineSalesModeController;
   final OfflineTransactionSync? offlineTransactionSyncService;
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AuthCubit, AuthState>(
-      builder: (context, state) {
-        return switch (state) {
-          AuthChecking() => const AuthLoadingView(),
-          AuthSubmitting() => const LoginPage(),
-          AuthUnauthenticated() => LoginPage(errorMessage: state.errorMessage),
-          AuthAuthenticated() when state.user.role == 'Admin' =>
-            AdminNavigationPage(
-              key: ValueKey<(String, String)>((state.user.id, state.user.role)),
-              admin: state.user,
-              adminDependencies: adminDependencies,
-              shiftsRepository: offlineSalesRepositoryFactory
-                  .shiftsRepositoryFor(state.user),
-              offlineNetworkStatusController: offlineNetworkStatusController,
-              offlineTransactionSyncService: offlineTransactionSyncService,
-              checkoutRepository: checkoutRepository,
-              offlineTransactionQueueRepository:
-                  offlineTransactionQueueRepository,
-              offlineSalesRepositoryFactory: offlineSalesRepositoryFactory,
-              balancesRepository: balancesRepository,
-              autoCloseSettingsProvider: autoCloseSettingsProvider,
+    return BlocListener<AuthCubit, AuthState>(
+      listenWhen: (previous, current) {
+        if (previous is! AuthAuthenticated) return false;
+        if (current is! AuthAuthenticated) return true;
+        return previous.user.id != current.user.id ||
+            previous.user.role != current.user.role;
+      },
+      listener: (_, _) => offlineSalesModeController?.resetToAutomatic(),
+      child: BlocBuilder<AuthCubit, AuthState>(
+        builder: (context, state) {
+          return switch (state) {
+            AuthChecking() => const AuthLoadingView(),
+            AuthSubmitting() => const LoginPage(),
+            AuthUnauthenticated() => LoginPage(
+              errorMessage: state.errorMessage,
             ),
-          AuthAuthenticated()
-              when state.user.role == 'Kasir' &&
-                  offlineNetworkStatusController != null =>
-            CashierNavigationPage(
+            AuthAuthenticated() when state.user.role == 'Admin' =>
+              AdminNavigationPage(
+                key: ValueKey<(String, String)>((
+                  state.user.id,
+                  state.user.role,
+                )),
+                admin: state.user,
+                adminDependencies: adminDependencies,
+                shiftsRepository: offlineSalesRepositoryFactory
+                    .shiftsRepositoryFor(state.user),
+                offlineNetworkStatusController: offlineNetworkStatusController,
+                offlineTransactionSyncService: offlineTransactionSyncService,
+                checkoutRepository: checkoutRepository,
+                offlineTransactionQueueRepository:
+                    offlineTransactionQueueRepository,
+                offlineSalesRepositoryFactory: offlineSalesRepositoryFactory,
+                balancesRepository: balancesRepository,
+                autoCloseSettingsProvider: autoCloseSettingsProvider,
+              ),
+            AuthAuthenticated()
+                when state.user.role == 'Kasir' &&
+                    offlineNetworkStatusController != null =>
+              CashierNavigationPage(
+                key: ValueKey<(String, String)>((
+                  state.user.id,
+                  state.user.role,
+                )),
+                user: state.user,
+                offlineNetworkStatusController: offlineNetworkStatusController,
+                shiftsRepository: offlineSalesRepositoryFactory
+                    .shiftsRepositoryFor(state.user),
+                checkoutRepository: checkoutRepository,
+                offlineTransactionQueueRepository:
+                    offlineTransactionQueueRepository,
+                offlineSalesRepositoryFactory: offlineSalesRepositoryFactory,
+                balancesRepository: balancesRepository,
+                offlineTransactionSyncService: offlineTransactionSyncService,
+                autoCloseSettingsProvider: autoCloseSettingsProvider,
+              ),
+            AuthAuthenticated() => CashierNavigationPage(
               key: ValueKey<(String, String)>((state.user.id, state.user.role)),
               user: state.user,
-              offlineNetworkStatusController: offlineNetworkStatusController,
               shiftsRepository: offlineSalesRepositoryFactory
                   .shiftsRepositoryFor(state.user),
               checkoutRepository: checkoutRepository,
@@ -84,25 +116,12 @@ class AuthGate extends StatelessWidget {
               offlineTransactionSyncService: offlineTransactionSyncService,
               autoCloseSettingsProvider: autoCloseSettingsProvider,
             ),
-          AuthAuthenticated() => CashierNavigationPage(
-            key: ValueKey<(String, String)>((state.user.id, state.user.role)),
-            user: state.user,
-            shiftsRepository: offlineSalesRepositoryFactory.shiftsRepositoryFor(
-              state.user,
+            AuthSessionFailure() => AuthSessionFailureView(
+              message: state.message,
             ),
-            checkoutRepository: checkoutRepository,
-            offlineTransactionQueueRepository:
-                offlineTransactionQueueRepository,
-            offlineSalesRepositoryFactory: offlineSalesRepositoryFactory,
-            balancesRepository: balancesRepository,
-            offlineTransactionSyncService: offlineTransactionSyncService,
-            autoCloseSettingsProvider: autoCloseSettingsProvider,
-          ),
-          AuthSessionFailure() => AuthSessionFailureView(
-            message: state.message,
-          ),
-        };
-      },
+          };
+        },
+      ),
     );
   }
 }

@@ -9,8 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_checkout_mode_provider.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/products/domain/entities/catalog_product.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/cart_cubit.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/catalog_cubit.dart';
@@ -46,6 +46,7 @@ class CatalogPage extends StatefulWidget {
     this.offlineTransactionSyncService,
     required this.autoCloseSettingsProvider,
     this.offlineNetworkStatusController,
+    required this.salesModeController,
   });
 
   final AuthUser user;
@@ -58,6 +59,7 @@ class CatalogPage extends StatefulWidget {
   final OfflineTransactionSync? offlineTransactionSyncService;
   final AutoCloseSettingsProvider autoCloseSettingsProvider;
   final OfflineNetworkStatusController? offlineNetworkStatusController;
+  final OfflineSalesModeController salesModeController;
 
   @override
   State<CatalogPage> createState() => CatalogPageState();
@@ -293,13 +295,9 @@ class CatalogPageState extends State<CatalogPage> {
 
     final networkStatus = widget.offlineNetworkStatusController;
     if (networkStatus == null) {
-      final isOffline =
-          widget.checkoutRepository is CheckoutModeProvider &&
-          (widget.checkoutRepository as CheckoutModeProvider).isOffline;
       return CatalogOfflineStatusBanner(
-        status: isOffline
-            ? OfflineNetworkStatus.offline
-            : OfflineNetworkStatus.online,
+        status: OfflineNetworkStatus.checking,
+        salesModeController: widget.salesModeController,
         queueCount: _queueCountFuture,
         autoCloseSettingsError: _autoCloseSettingsError,
         onOpenQueue: () => _openQueuePage(context),
@@ -317,6 +315,7 @@ class CatalogPageState extends State<CatalogPage> {
       initialData: networkStatus.status,
       builder: (context, snapshot) => CatalogOfflineStatusBanner(
         status: snapshot.data ?? networkStatus.status,
+        salesModeController: widget.salesModeController,
         queueCount: _queueCountFuture,
         autoCloseSettingsError: _autoCloseSettingsError,
         onOpenQueue: () => _openQueuePage(context),

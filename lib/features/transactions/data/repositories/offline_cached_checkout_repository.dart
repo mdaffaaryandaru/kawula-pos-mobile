@@ -9,26 +9,39 @@ import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
 import 'package:kawula_pos/features/offline/data/cache/run_with_network_cache.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_checkout_mode_provider.dart';
 
-class OfflineCachedCheckoutRepository implements CheckoutRepository {
-  const OfflineCachedCheckoutRepository(this._delegate, this._cache);
+class OfflineCachedCheckoutRepository
+    implements CheckoutRepository, CheckoutModeProvider {
+  const OfflineCachedCheckoutRepository(
+    this._delegate,
+    this._cache, {
+    this.salesModeController,
+  });
 
   final CheckoutRepository _delegate;
   final OfflineMasterDataCache _cache;
+  final OfflineSalesModeController? salesModeController;
+
+  @override
+  bool get isOffline => _cache.shouldUseOfflineSalesData(salesModeController);
 
   @override
   Future<List<CheckoutPaymentMethod>> getPaymentMethods() =>
       runWithNetworkCache(
         request: () async {
           final methods = await _delegate.getPaymentMethods();
-          await _cache.save(
-            cacheType: 'checkout_payment_methods',
-            dataKey: 'active',
-            payload: methods
-                .map(CheckoutPaymentMethodModel.fromEntity)
-                .map((method) => method.toJson())
-                .toList(growable: false),
-          );
+          if (_cache.isScoped) {
+            await _cache.save(
+              cacheType: 'checkout_payment_methods',
+              dataKey: 'active',
+              payload: methods
+                  .map(CheckoutPaymentMethodModel.fromEntity)
+                  .map((method) => method.toJson())
+                  .toList(growable: false),
+            );
+          }
           return methods;
         },
         readCache: () async {
@@ -52,7 +65,7 @@ class OfflineCachedCheckoutRepository implements CheckoutRepository {
               })
               .toList(growable: false);
         },
-        skipRequest: _cache.shouldUseOfflineData,
+        skipRequest: _cache.shouldUseOfflineSalesData(salesModeController),
         onNetworkFailure: _cache.markOffline,
         onRequestSuccess: _cache.markOnline,
       );
@@ -61,11 +74,13 @@ class OfflineCachedCheckoutRepository implements CheckoutRepository {
   Future<CheckoutSettings> getSettings() => runWithNetworkCache(
     request: () async {
       final settings = await _delegate.getSettings();
-      await _cache.save(
-        cacheType: 'checkout_settings',
-        dataKey: 'store',
-        payload: CheckoutSettingsModel.fromEntity(settings).toJson(),
-      );
+      if (_cache.isScoped) {
+        await _cache.save(
+          cacheType: 'checkout_settings',
+          dataKey: 'store',
+          payload: CheckoutSettingsModel.fromEntity(settings).toJson(),
+        );
+      }
       return settings;
     },
     readCache: () async {
@@ -80,7 +95,7 @@ class OfflineCachedCheckoutRepository implements CheckoutRepository {
       }
       return CheckoutSettingsModel.fromJson(decoded);
     },
-    skipRequest: _cache.shouldUseOfflineData,
+    skipRequest: _cache.shouldUseOfflineSalesData(salesModeController),
     onNetworkFailure: _cache.markOffline,
     onRequestSuccess: _cache.markOnline,
   );
@@ -89,14 +104,16 @@ class OfflineCachedCheckoutRepository implements CheckoutRepository {
   Future<List<Member>> searchMembers(String search) => runWithNetworkCache(
     request: () async {
       final members = await _delegate.searchMembers(search);
-      await _cache.save(
-        cacheType: 'checkout_member_search',
-        dataKey: search,
-        payload: members
-            .map(MemberModel.fromEntity)
-            .map((member) => member.toJson())
-            .toList(growable: false),
-      );
+      if (_cache.isScoped) {
+        await _cache.save(
+          cacheType: 'checkout_member_search',
+          dataKey: search,
+          payload: members
+              .map(MemberModel.fromEntity)
+              .map((member) => member.toJson())
+              .toList(growable: false),
+        );
+      }
       return members;
     },
     readCache: () async {
@@ -120,7 +137,7 @@ class OfflineCachedCheckoutRepository implements CheckoutRepository {
           })
           .toList(growable: false);
     },
-    skipRequest: _cache.shouldUseOfflineData,
+    skipRequest: _cache.shouldUseOfflineSalesData(salesModeController),
     onNetworkFailure: _cache.markOffline,
     onRequestSuccess: _cache.markOnline,
   );
@@ -180,16 +197,21 @@ class OfflineCachedCheckoutRepository implements CheckoutRepository {
     required bool openBill,
     String? memberId,
     String? tableNumber,
-  }) => _delegate.createTransaction(
-    outletId: outletId,
-    items: items,
-    estimatedTotal: estimatedTotal,
-    serviceCharge: serviceCharge,
-    paymentMethod: paymentMethod,
-    paidAmount: paidAmount,
-    pin: pin,
-    openBill: openBill,
-    memberId: memberId,
-    tableNumber: tableNumber,
-  );
+  }) async {
+    if (salesModeController?.mode == OfflineSalesMode.forceOffline) {
+      throw StateError('Penyimpanan transaksi offline tidak tersedia.');
+    }
+    return _delegate.createTransaction(
+      outletId: outletId,
+      items: items,
+      estimatedTotal: estimatedTotal,
+      serviceCharge: serviceCharge,
+      paymentMethod: paymentMethod,
+      paidAmount: paidAmount,
+      pin: pin,
+      openBill: openBill,
+      memberId: memberId,
+      tableNumber: tableNumber,
+    );
+  }
 }

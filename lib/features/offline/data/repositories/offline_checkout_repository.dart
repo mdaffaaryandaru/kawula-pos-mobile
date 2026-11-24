@@ -20,6 +20,7 @@ import 'package:kawula_pos/framework/core/network/platform_network_exception.dar
 import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_payload_builder.dart';
 import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_validator.dart';
 import 'package:kawula_pos/features/offline/data/checkout/offline_receipt_snapshot_builder.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 
 class OfflineCheckoutRepository
     implements CheckoutRepository, CheckoutModeProvider {
@@ -30,11 +31,13 @@ class OfflineCheckoutRepository
     required AuthUser user,
     required ActiveShift shift,
     required CatalogRepository catalogRepository,
+    required OfflineSalesModeController salesModeController,
   }) : _delegate = delegate,
        _cache = cache,
        _offlineTransactionsDao = transactionsDao,
        user = user,
        shift = shift,
+       _salesModeController = salesModeController,
        _validator = OfflineCheckoutValidator(
          user: user,
          shift: shift,
@@ -42,6 +45,7 @@ class OfflineCheckoutRepository
          transactionsDao: transactionsDao,
          catalogRepository: catalogRepository,
          checkoutRepository: delegate,
+         salesModeController: salesModeController,
        );
 
   static const Uuid _uuid = Uuid();
@@ -51,10 +55,11 @@ class OfflineCheckoutRepository
   final OfflineTransactionsDao _offlineTransactionsDao;
   final AuthUser user;
   final ActiveShift shift;
+  final OfflineSalesModeController _salesModeController;
   final OfflineCheckoutValidator _validator;
 
   @override
-  bool get isOffline => _cache.shouldUseOfflineData;
+  bool get isOffline => _cache.shouldUseOfflineSalesData(_salesModeController);
 
   @override
   Future<List<CheckoutPaymentMethod>> getPaymentMethods() =>

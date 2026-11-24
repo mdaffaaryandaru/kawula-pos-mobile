@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class CatalogOfflineQueueButton extends StatelessWidget {
@@ -49,6 +50,7 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
   const CatalogOfflineStatusBanner({
     super.key,
     required this.status,
+    required this.salesModeController,
     required this.queueCount,
     required this.autoCloseSettingsError,
     required this.onOpenQueue,
@@ -56,6 +58,7 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
   });
 
   final OfflineNetworkStatus status;
+  final OfflineSalesModeController salesModeController;
   final Future<int> queueCount;
   final String? autoCloseSettingsError;
   final VoidCallback onOpenQueue;
@@ -63,105 +66,131 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
   buildAutoCloseWarning;
 
   @override
-  Widget build(BuildContext context) {
-    final isOffline = status == OfflineNetworkStatus.offline;
-    final isChecking = status == OfflineNetworkStatus.checking;
-    return FutureBuilder<int>(
-      future: queueCount,
-      builder: (context, snapshot) {
-        final offlineText = switch (status) {
-          OfflineNetworkStatus.offline => 'Mode Offline: katalog menggunakan data terakhir dan transaksi akan disimpan di perangkat.',
-          OfflineNetworkStatus.checking => 'Memeriksa koneksi ke server...',
-          OfflineNetworkStatus.online => 'Koneksi tersedia. Antrean dapat disinkronkan setelah PIN dipastikan.',
-        };
+  Widget build(BuildContext context) => FutureBuilder<int>(
+    future: queueCount,
+    builder: (context, queueSnapshot) => StreamBuilder<OfflineSalesMode>(
+      stream: salesModeController.modeChanges,
+      initialData: salesModeController.mode,
+      builder: (context, modeSnapshot) {
+        final isOffline = status == OfflineNetworkStatus.offline;
+        final isChecking = status == OfflineNetworkStatus.checking;
+        final isForceOffline =
+            (modeSnapshot.data ?? salesModeController.mode) ==
+            OfflineSalesMode.forceOffline;
         final color = isOffline
             ? const Color(0xFFFBF2D6)
             : isChecking
             ? Theme.of(context).colorScheme.surfaceContainerHighest
+            : isForceOffline
+            ? const Color(0xFFEAF2FF)
             : const Color(0xFFE8F7F0);
-        final iconColor = isOffline
-            ? Colors.orange
+        final accentColor = isOffline
+            ? AppColors.warning
             : isChecking
             ? Theme.of(context).colorScheme.primary
+            : isForceOffline
+            ? AppColors.primary
             : AppColors.success;
-        if (snapshot.hasError) {
-          return Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: iconColor.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  isOffline
-                      ? Icons.cloud_off_rounded
-                      : isChecking
-                      ? Icons.sync
-                      : Icons.cloud_done,
-                  color: iconColor,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '$offlineText Antrean gagal dibaca: ${snapshot.error}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
+        final networkLabel = switch (status) {
+          OfflineNetworkStatus.online => 'Online',
+          OfflineNetworkStatus.offline => 'Offline',
+          OfflineNetworkStatus.checking => 'Memeriksa koneksi',
+        };
+        final modeDescription = switch ((status, isForceOffline)) {
+          (OfflineNetworkStatus.online, false) =>
+            'Transaksi baru diproses melalui backend.',
+          (OfflineNetworkStatus.online, true) =>
+            'Transaksi baru disimpan secara lokal. Sinkronisasi manual '
+                'tetap diperbolehkan.',
+          (OfflineNetworkStatus.offline, false) =>
+            'Penjualan menggunakan cache dan masuk antrean.',
+          (OfflineNetworkStatus.offline, true) =>
+            'Penjualan disimpan secara lokal dan masuk antrean.',
+          (OfflineNetworkStatus.checking, false) =>
+            'Mode otomatis akan mengikuti hasil pemeriksaan koneksi.',
+          (OfflineNetworkStatus.checking, true) =>
+            'Transaksi baru disimpan secara lokal. Sinkronisasi manual '
+                'tetap diperbolehkan.',
+        };
+        final count = queueSnapshot.data ?? 0;
 
-        final count = snapshot.data ?? 0;
-        final needsSync = count > 0;
         return Column(
           children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: Container(
-                key: ValueKey('$isOffline-$count'),
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: iconColor.withValues(alpha: 0.35)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      isOffline
-                          ? Icons.cloud_off_rounded
-                          : isChecking
-                          ? Icons.sync
-                          : Icons.signal_cellular_4_bar_rounded,
-                      color: iconColor,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        offlineText,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ),
-                    if (needsSync)
-                      TextButton(
-                        onPressed: onOpenQueue,
-                        child: const Text('Sinkronkan'),
-                      ),
-                  ],
-                ),
+            Container(
+              key: const ValueKey('catalog-sales-status-banner'),
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final connectionInfo = _buildConnectionInfo(
+                    context,
+                    networkLabel: networkLabel,
+                    accentColor: accentColor,
+                  );
+                  final salesModeControl = _buildSalesModeControl(
+                    context,
+                    isForceOffline: isForceOffline,
+                    description: modeDescription,
+                  );
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (constraints.maxWidth < 540) ...[
+                        connectionInfo,
+                        const SizedBox(height: 12),
+                        salesModeControl,
+                      ] else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: connectionInfo),
+                            const SizedBox(width: 20),
+                            SizedBox(width: 280, child: salesModeControl),
+                          ],
+                        ),
+                      if (queueSnapshot.hasError) ...[
+                        const Divider(height: 24),
+                        Text(
+                          'Antrean gagal dibaca: ${queueSnapshot.error}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ] else if (count > 0) ...[
+                        const Divider(height: 24),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              '$count transaksi menunggu sinkronisasi.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            TextButton(
+                              onPressed: onOpenQueue,
+                              child: const Text('Sinkronkan'),
+                            ),
+                          ],
+                        ),
+                      ] else if (status == OfflineNetworkStatus.online) ...[
+                        const Divider(height: 24),
+                        Text(
+                          'Antrean dapat disinkronkan setelah PIN dipastikan.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
-            ?buildAutoCloseWarning(context, count),
+            if (!queueSnapshot.hasError) ?buildAutoCloseWarning(context, count),
             if (count > 0 && autoCloseSettingsError != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -174,6 +203,77 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
           ],
         );
       },
-    );
-  }
+    ),
+  );
+
+  Widget _buildConnectionInfo(
+    BuildContext context, {
+    required String networkLabel,
+    required Color accentColor,
+  }) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(switch (status) {
+        OfflineNetworkStatus.online => Icons.cloud_done_rounded,
+        OfflineNetworkStatus.offline => Icons.cloud_off_rounded,
+        OfflineNetworkStatus.checking => Icons.sync,
+      }, color: accentColor),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Koneksi internet',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            Text(
+              networkLabel,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: accentColor),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildSalesModeControl(
+    BuildContext context, {
+    required bool isForceOffline,
+    required String description,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mode Penjualan',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  isForceOffline ? 'Offline' : 'Otomatis',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            key: const ValueKey('sales-mode-switch'),
+            value: isForceOffline,
+            onChanged: (value) => salesModeController.setMode(
+              value
+                  ? OfflineSalesMode.forceOffline
+                  : OfflineSalesMode.automatic,
+            ),
+          ),
+        ],
+      ),
+      Text(description, style: Theme.of(context).textTheme.bodySmall),
+    ],
+  );
 }

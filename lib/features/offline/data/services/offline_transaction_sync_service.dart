@@ -541,8 +541,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
 
   num? _asNum(Object? value) => value is num ? value : null;
 
-  // Pesan PIN salah dari backend, sudah dinormalisasi (huruf kecil, tanpa
-  // tanda baca di ujung). Backend mengirim: 400 "PIN salah".
+  // Pesan penolakan PIN akun dari backend, setelah normalisasi.
   static const _knownPinRejectedMessages = {'pin salah'};
 
   String _normalizeMessage(String message) =>
@@ -551,10 +550,6 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
   bool _isPinRejection(ApiException error) {
     final status = error.statusCode;
     if (status != 400 && status != 403) return false;
-    final message = _normalizeMessage(error.message);
-    if (_knownPinRejectedMessages.contains(message)) return true;
-    // Fail-safe: menyebut "pin" tetapi belum dikenal -> tetap pending_sync,
-    // bukan failed.
-    return RegExp(r'\bpin\b').hasMatch(message);
+    return _knownPinRejectedMessages.contains(_normalizeMessage(error.message));
   }
 }

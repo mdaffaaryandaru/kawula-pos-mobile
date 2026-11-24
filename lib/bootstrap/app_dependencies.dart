@@ -22,6 +22,7 @@ import 'package:kawula_pos/features/members/data/repositories/members_repository
 import 'package:kawula_pos/features/membership_programs/data/datasources/membership_programs_remote_data_source.dart';
 import 'package:kawula_pos/features/membership_programs/data/repositories/membership_programs_repository_impl.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/outlets/data/datasources/outlets_remote_data_source.dart';
 import 'package:kawula_pos/features/outlets/data/repositories/outlets_repository_impl.dart';
 import 'package:kawula_pos/features/payment_method/data/datasources/payment_methods_remote_data_source.dart';
@@ -67,6 +68,7 @@ class AppDependencies {
   const AppDependencies({
     this.database,
     this.offlineNetworkStatusController,
+    this.offlineSalesModeController,
     required this.authRepository,
     this.sessionExpiryHandler,
     required this.adminDependencies,
@@ -87,6 +89,7 @@ class AppDependencies {
     final apiBaseUrl = ApiConfig.baseUrl;
     final database = AppDatabase();
     final masterDataCache = OfflineMasterDataCache(database.cachedRecordsDao);
+    final offlineSalesModeController = OfflineSalesModeController();
     final remoteDataSource = AuthRemoteDataSource(client, apiBaseUrl);
     final localDataSource = AuthLocalDataSource(const FlutterSecureStorage());
     final authRepository = AuthRepositoryImpl(
@@ -139,6 +142,7 @@ class AppDependencies {
       shiftsRepository: shiftsRepository,
       masterDataCache: masterDataCache,
       offlineTransactionsDao: database.offlineTransactionsDao,
+      salesModeController: offlineSalesModeController,
     );
     final balancesRepository = BalancesRepositoryImpl(
       BalancesRemoteDataSource(client, apiBaseUrl, localDataSource.readToken),
@@ -213,6 +217,7 @@ class AppDependencies {
     return AppDependencies(
       database: database,
       offlineNetworkStatusController: masterDataCache,
+      offlineSalesModeController: offlineSalesModeController,
       authRepository: authRepository,
       sessionExpiryHandler: sessionExpiryHandler,
       adminDependencies: AdminDependencies(
@@ -245,6 +250,7 @@ class AppDependencies {
 
   final AppDatabase? database;
   final OfflineNetworkStatusController? offlineNetworkStatusController;
+  final OfflineSalesModeController? offlineSalesModeController;
   final AuthRepository authRepository;
   final AuthSessionExpiryHandler? sessionExpiryHandler;
   final AdminDependencies adminDependencies;
@@ -257,5 +263,6 @@ class AppDependencies {
 
   Future<void> close() async {
     await database?.close();
+    await offlineSalesModeController?.close();
   }
 }

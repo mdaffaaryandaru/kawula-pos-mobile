@@ -11,6 +11,7 @@ import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache
 import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
 import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 
 class OfflineCheckoutValidationResult {
   const OfflineCheckoutValidationResult({
@@ -46,6 +47,7 @@ class OfflineCheckoutValidator {
     required this.transactionsDao,
     required this.catalogRepository,
     required this.checkoutRepository,
+    required this.salesModeController,
   });
 
   final AuthUser user;
@@ -54,6 +56,7 @@ class OfflineCheckoutValidator {
   final OfflineTransactionsDao transactionsDao;
   final CatalogRepository catalogRepository;
   final CheckoutRepository checkoutRepository;
+  final OfflineSalesModeController salesModeController;
 
   Future<OfflineCheckoutValidationResult> validate({
     required String outletId,
@@ -65,7 +68,7 @@ class OfflineCheckoutValidator {
   }) async {
     if (!canUseOfflineSales(user.role) ||
         cache.role != user.role ||
-        !cache.shouldUseOfflineData) {
+        !cache.shouldUseOfflineSalesData(salesModeController)) {
       throw StateError(
         'Checkout offline hanya tersedia untuk sesi Offline Sales yang sesuai.',
       );
