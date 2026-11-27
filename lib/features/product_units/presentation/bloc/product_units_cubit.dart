@@ -2,29 +2,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/product_units/domain/entities/product_unit.dart';
 import 'package:kawula_pos/features/product_units/domain/repositories/product_units_repository.dart';
-
-sealed class ProductUnitsState {
-  const ProductUnitsState();
-}
-
-final class ProductUnitsLoading extends ProductUnitsState {
-  const ProductUnitsLoading();
-}
-
-final class ProductUnitsLoaded extends ProductUnitsState {
-  const ProductUnitsLoaded(this.units, {this.errorMessage});
-
-  final List<ProductUnit> units;
-  final String? errorMessage;
-}
-
-final class ProductUnitsFailure extends ProductUnitsState {
-  const ProductUnitsFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/product_units/presentation/bloc/product_units_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class ProductUnitsCubit extends Cubit<ProductUnitsState> {
   ProductUnitsCubit(this._repository) : super(const ProductUnitsLoading());
@@ -100,5 +80,5 @@ class ProductUnitsCubit extends Cubit<ProductUnitsState> {
   }
 
   String _messageFor(Object error) =>
-      error is FormatException ? error.message : error.toString();
+      userFacingErrorMessage(error);
 }

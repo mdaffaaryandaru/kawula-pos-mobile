@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:kawula_pos/features/products/presentation/bloc/cart_cubit.dart';
+import 'package:kawula_pos/features/products/presentation/bloc/cart_state.dart';
 import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 

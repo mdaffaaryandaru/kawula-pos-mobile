@@ -10,22 +10,20 @@ import 'package:http/http.dart' as http;
 // Project imports:
 import 'package:kawula_pos/features/product_units/data/models/product_unit_model.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class ProductUnitsRemoteDataSource {
-  ProductUnitsRemoteDataSource(this._client, this._baseUrl, this._readToken);
-
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
+class ProductUnitsRemoteDataSource extends BaseRemoteDataSource {
+  ProductUnitsRemoteDataSource(
+    super.client,
+    super.baseUrl,
+    super.readToken,
+  );
 
   Future<List<ProductUnitModel>> getProductUnits() async {
-    final uri = _uri();
+    final uri = apiUri('product-units');
     try {
-      final headers = await _authorizedHeaders();
-      final response = await _client.get(uri, headers: headers);
+      final headers = await authorizedHeaders();
+      final response = await client.get(uri, headers: headers);
       if (kDebugMode) {
         debugPrint(
           '[Product Units API] GET $uri '
@@ -33,7 +31,13 @@ class ProductUnitsRemoteDataSource {
           '-> ${response.statusCode}${_responseMessage(response)}',
         );
       }
-      final decoded = _decodeResponse(response);
+      final decoded = decodeResponse(
+        response,
+        invalidResponseMessage: 'Respons server satuan tidak valid.',
+        allowEmptySuccess: false,
+        allowErrorMessageLists: true,
+        emptyErrorMessageUsesFallback: true,
+      );
       if (decoded is! List) {
         throw const ApiException('Respons daftar satuan tidak valid.');
       }
@@ -45,9 +49,10 @@ class ProductUnitsRemoteDataSource {
             return ProductUnitModel.fromJson(item);
           })
           .toList(growable: false);
-    } catch (error) {
+    } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('[Product Units API] GET $uri failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
       }
       rethrow;
     }
@@ -60,7 +65,9 @@ class ProductUnitsRemoteDataSource {
     required String description,
     required bool isActive,
   }) async {
-    final uri = _uri(unitId);
+    final uri = apiUri(
+      unitId == null ? 'product-units' : 'product-units/$unitId',
+    );
     final method = unitId == null ? 'POST' : 'PATCH';
     final payload = jsonEncode({
       'name': name,
@@ -68,12 +75,12 @@ class ProductUnitsRemoteDataSource {
       'description': description,
       'is_active': isActive,
     });
-    final headers = await _authorizedJsonHeaders();
+    final headers = await authorizedHeaders(includeContentType: true);
     late final http.Response response;
     if (unitId == null) {
-      response = await _client.post(uri, headers: headers, body: payload);
+      response = await client.post(uri, headers: headers, body: payload);
     } else {
-      response = await _client.patch(uri, headers: headers, body: payload);
+      response = await client.patch(uri, headers: headers, body: payload);
     }
     if (kDebugMode) {
       debugPrint(
@@ -81,7 +88,13 @@ class ProductUnitsRemoteDataSource {
         '${_responseMessage(response)}',
       );
     }
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      invalidResponseMessage: 'Respons server satuan tidak valid.',
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons satuan tidak valid.');
     }
@@ -89,10 +102,10 @@ class ProductUnitsRemoteDataSource {
   }
 
   Future<void> deleteProductUnit(String unitId) async {
-    final uri = _uri(unitId);
-    final response = await _client.delete(
+    final uri = apiUri('product-units/$unitId');
+    final response = await client.delete(
       uri,
-      headers: await _authorizedHeaders(),
+      headers: await authorizedHeaders(),
     );
     if (kDebugMode) {
       debugPrint(
@@ -100,26 +113,7 @@ class ProductUnitsRemoteDataSource {
         '${_responseMessage(response)}',
       );
     }
-    _decodeResponse(response);
-  }
-
-  Uri _uri([String? unitId]) {
-    final path = unitId == null ? 'product-units' : 'product-units/$unitId';
-    return buildApiUri(_baseUrl, path);
-  }
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Future<Map<String, String>> _authorizedJsonHeaders() async => {
-    ...await _authorizedHeaders(),
-    'Content-Type': 'application/json',
-  };
-
-  Object? _decodeResponse(http.Response response) {
-    return decodeApiResponse(
+    decodeResponse(
       response,
       invalidResponseMessage: 'Respons server satuan tidak valid.',
       allowEmptySuccess: false,

@@ -1,21 +1,21 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
-// Package imports:
-import 'package:printing/printing.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/balances/domain/entities/balance.dart';
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/features/transactions/presentation/dialogs/transaction_details_dialog.dart';
-import 'package:kawula_pos/features/transactions/presentation/widgets/admin_report_expense_dialog.dart';
-import 'package:kawula_pos/features/transactions/presentation/widgets/admin_report_summary_widgets.dart';
-import 'package:kawula_pos/features/transactions/presentation/widgets/admin_transaction_report_builder.dart';
 import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
 import 'package:kawula_pos/features/transactions/presentation/services/transaction_receipt_pdf.dart';
 import 'package:kawula_pos/features/transactions/presentation/services/transaction_report_csv.dart';
+import 'package:kawula_pos/features/transactions/presentation/widgets/admin_report_expense_dialog.dart';
+import 'package:kawula_pos/features/transactions/presentation/widgets/admin_report_summary_widgets.dart';
+import 'package:kawula_pos/features/transactions/presentation/widgets/admin_transaction_report_builder.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
+// Package imports:
+import 'package:printing/printing.dart';
 
 class ReportData {
   const ReportData({required this.transactions, required this.history});
@@ -94,7 +94,7 @@ class AdminTransactionReportPageState
           }
           if (snapshot.hasError) {
             return ReportMessage(
-              message: 'Laporan gagal dimuat: ${snapshot.error}',
+              message: userFacingErrorMessage(snapshot.error!),
               action: TextButton(
                 onPressed: refreshReport,
                 child: const Text('Coba lagi'),
@@ -160,7 +160,7 @@ class AdminTransactionReportPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('CSV tidak dapat dibagikan: $error')),
+        SnackBar(content: Text(userFacingErrorMessage(error))),
       );
     }
   }
@@ -183,7 +183,7 @@ class AdminTransactionReportPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Detail transaksi gagal dimuat: $error')),
+        SnackBar(content: Text(userFacingErrorMessage(error))),
       );
     }
   }
@@ -204,7 +204,7 @@ class AdminTransactionReportPageState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Struk tidak dapat dicetak: $error')),
+        SnackBar(content: Text(userFacingErrorMessage(error))),
       );
     }
   }
@@ -221,15 +221,15 @@ class AdminTransactionReportPageState
 
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
-String _formatDate(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/'
-    '${date.month.toString().padLeft(2, '0')}/${date.year}';
+String _formatDate(DateTime date) => DateFormatter.formatDate(date);
 
-String _formatDateTime(DateTime? date) => date == null
-    ? 'Tanggal tidak tersedia'
-    : '${_formatDate(date.toLocal())}, '
-          '${date.toLocal().hour.toString().padLeft(2, '0')}:'
-          '${date.toLocal().minute.toString().padLeft(2, '0')}';
+String _formatDateTime(DateTime? date) {
+  if (date == null) return 'Tanggal tidak tersedia';
+  return DateFormatter.formatDateTime(
+    date.toLocal(),
+    dateTimeSeparator: ', ',
+  );
+}
 
 String _statusLabel(String status) => switch (status.toLowerCase()) {
   'completed' => 'Selesai',

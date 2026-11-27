@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 // Project imports:
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class RecordExpenseDialog extends StatefulWidget {
@@ -154,7 +155,7 @@ class _RecordExpenseDialogState extends State<RecordExpenseDialog> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'Biaya gagal disimpan: $error';
+        _error = userFacingErrorMessage(error);
       });
     }
   }

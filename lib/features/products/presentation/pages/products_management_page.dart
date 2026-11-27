@@ -11,12 +11,14 @@ import 'package:kawula_pos/features/products/domain/entities/catalog_product.dar
 import 'package:kawula_pos/features/products/domain/entities/product_management.dart';
 import 'package:kawula_pos/features/products/domain/repositories/product_management_repository.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/product_management_cubit.dart';
+import 'package:kawula_pos/features/products/presentation/bloc/product_management_state.dart';
 import 'package:kawula_pos/features/products/presentation/dialogs/product_dialog.dart';
 import 'package:kawula_pos/features/products/presentation/dialogs/product_recipes_dialog.dart';
 import 'package:kawula_pos/features/products/presentation/models/product_draft.dart';
 import 'package:kawula_pos/features/products/presentation/widgets/product_management_widgets.dart';
 import 'package:kawula_pos/features/products/presentation/widgets/product_table.dart';
 import 'package:kawula_pos/features/variant_groups/domain/repositories/variant_groups_repository.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/framework/widgets/master_data_row_actions.dart';
 
 class ProductsManagementPage extends StatelessWidget {
@@ -292,7 +294,7 @@ Future<void> _editProduct(
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Diskon tidak dapat dimuat: $error')),
+        SnackBar(content: Text(userFacingErrorMessage(error))),
       );
       return;
     }

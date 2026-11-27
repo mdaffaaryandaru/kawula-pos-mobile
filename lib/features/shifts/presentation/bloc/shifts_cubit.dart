@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 // Project imports:
 import 'package:kawula_pos/features/shifts/domain/repositories/shifts_repository.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class ShiftsCubit extends Cubit<ShiftsState> {
   ShiftsCubit(this._repository) : super(const ShiftsLoading());
@@ -127,7 +128,6 @@ class ShiftsCubit extends Cubit<ShiftsState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

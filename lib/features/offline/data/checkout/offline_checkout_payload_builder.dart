@@ -13,6 +13,7 @@ class OfflineCheckoutPayloadBuilder {
     required String? tableNumber,
     required bool openBill,
     required num paidAmount,
+    String? notes,
   }) => {
     'outlet_id': outletId,
     'items': items
@@ -39,6 +40,7 @@ class OfflineCheckoutPayloadBuilder {
     if (memberId != null && memberId.isNotEmpty) 'member_id': memberId,
     if (tableNumber != null && tableNumber.trim().isNotEmpty)
       'table_number': tableNumber.trim(),
+    if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
     if (openBill) 'status': 'pending',
     if (!openBill) 'paid_amount': paidAmount,
   };

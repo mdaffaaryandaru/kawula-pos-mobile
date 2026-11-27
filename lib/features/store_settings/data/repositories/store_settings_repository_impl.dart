@@ -1,18 +1,21 @@
-// ignore_for_file: prefer_initializing_formals
-
+import 'package:kawula_pos/features/offline/data/database/daos/cached_records_dao.dart';
 // Project imports:
 import 'package:kawula_pos/features/shared/domain/value_objects/image_upload_input.dart';
 import 'package:kawula_pos/features/store_settings/data/datasources/store_settings_remote_data_source.dart';
 import 'package:kawula_pos/features/store_settings/data/models/store_settings_model.dart';
 import 'package:kawula_pos/features/store_settings/domain/entities/store_settings.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/store_settings_repository.dart';
-import 'package:kawula_pos/features/offline/data/database/daos/cached_records_dao.dart';
 
 class StoreSettingsRepositoryImpl implements StoreSettingsRepository {
   const StoreSettingsRepositoryImpl(
-    this._remoteDataSource, {
+    StoreSettingsRemoteDataSource remoteDataSource, {
     CachedRecordsDao? cacheDao,
-  }) : _cacheDao = cacheDao;
+  }) : this._(remoteDataSource, cacheDao);
+
+  const StoreSettingsRepositoryImpl._(
+    this._remoteDataSource,
+    this._cacheDao,
+  );
 
   final StoreSettingsRemoteDataSource _remoteDataSource;
   final CachedRecordsDao? _cacheDao;

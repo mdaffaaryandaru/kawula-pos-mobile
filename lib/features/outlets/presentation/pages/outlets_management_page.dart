@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/outlets/domain/entities/outlet.dart';
 import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
 import 'package:kawula_pos/features/outlets/presentation/bloc/outlets_cubit.dart';
+import 'package:kawula_pos/features/outlets/presentation/bloc/outlets_state.dart';
 import 'package:kawula_pos/features/outlets/presentation/widgets/outlet_dialog.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';
 import 'package:kawula_pos/framework/widgets/master_data_header.dart';

@@ -2,32 +2,26 @@
 import 'dart:convert';
 
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/membership_programs/data/models/membership_program_model.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class MembershipProgramsRemoteDataSource {
+class MembershipProgramsRemoteDataSource extends BaseRemoteDataSource {
   MembershipProgramsRemoteDataSource(
-    this._client,
-    this._baseUrl,
-    this._readToken,
+    super.client,
+    super.baseUrl,
+    super.readToken,
   );
 
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
-
   Future<MembershipProgramModel> getCurrentProgram() async {
-    final response = await _client.get(
-      _uri('membership-programs/current'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('membership-programs/current'),
+      headers: await authorizedHeaders(),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response);
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons program membership tidak valid.');
     }
@@ -40,9 +34,9 @@ class MembershipProgramsRemoteDataSource {
     required String? rewardId,
     required bool isActive,
   }) async {
-    final response = await _client.patch(
-      _uri('membership-programs'),
-      headers: await _authorizedJsonHeaders(),
+    final response = await client.patch(
+      apiUri('membership-programs'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({
         'target_visits': targetVisits,
         'reward_type': rewardType,
@@ -51,7 +45,7 @@ class MembershipProgramsRemoteDataSource {
         'is_active': isActive,
       }),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response);
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException(
         'Respons server program membership tidak valid.',
@@ -60,18 +54,4 @@ class MembershipProgramsRemoteDataSource {
     return MembershipProgramModel.fromJson(decoded);
   }
 
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Future<Map<String, String>> _authorizedJsonHeaders() async => {
-    ...await _authorizedHeaders(),
-    'Content-Type': 'application/json',
-  };
-
-  Object? _decodeResponse(http.Response response) =>
-      decodeApiResponse(response);
 }

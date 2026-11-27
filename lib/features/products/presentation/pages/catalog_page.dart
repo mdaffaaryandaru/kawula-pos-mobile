@@ -3,16 +3,22 @@ import 'dart:async';
 // Flutter imports:
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
+import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
+import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
+import 'package:kawula_pos/features/outlets/presentation/bloc/outlets_cubit.dart';
 import 'package:kawula_pos/features/products/domain/entities/catalog_product.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/cart_cubit.dart';
+import 'package:kawula_pos/features/products/presentation/bloc/cart_state.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/catalog_cubit.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/catalog_state.dart';
 import 'package:kawula_pos/features/products/presentation/pages/product_cart_sheet.dart';
@@ -27,10 +33,6 @@ import 'package:kawula_pos/features/shifts/presentation/widgets/auto_close_shift
 import 'package:kawula_pos/features/store_settings/domain/entities/store_settings.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/auto_close_settings_provider.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
-import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
-import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class CatalogPage extends StatefulWidget {
@@ -47,6 +49,7 @@ class CatalogPage extends StatefulWidget {
     required this.autoCloseSettingsProvider,
     this.offlineNetworkStatusController,
     required this.salesModeController,
+    this.outletsRepository,
   });
 
   final AuthUser user;
@@ -60,6 +63,7 @@ class CatalogPage extends StatefulWidget {
   final AutoCloseSettingsProvider autoCloseSettingsProvider;
   final OfflineNetworkStatusController? offlineNetworkStatusController;
   final OfflineSalesModeController salesModeController;
+  final OutletsRepository? outletsRepository;
 
   @override
   State<CatalogPage> createState() => CatalogPageState();
@@ -74,10 +78,12 @@ class CatalogPageState extends State<CatalogPage> {
   bool _autoCloseSettingsAreEstimated = false;
   String? _autoCloseSettingsError;
   int _catalogRefreshVersion = 0;
+  OutletsCubit? _outletsCubit;
 
   @override
   void dispose() {
     _offlineStatusTimer?.cancel();
+    _outletsCubit?.close();
     _searchController.dispose();
     super.dispose();
   }
@@ -85,11 +91,15 @@ class CatalogPageState extends State<CatalogPage> {
   @override
   void initState() {
     super.initState();
+    final outletsRepository = widget.outletsRepository;
+    if (outletsRepository != null) {
+      _outletsCubit = OutletsCubit(outletsRepository)..load();
+    }
     _queueCountFuture = _countQueueItems();
-    if (widget.user.role == 'Kasir') {
+    if (widget.user.userRole == UserRole.cashier) {
       _loadAutoCloseSettings();
     }
-    if (canUseOfflineSales(widget.user.role)) {
+    if (canUseOfflineSales(widget.user.userRole)) {
       _offlineStatusTimer = Timer.periodic(
         const Duration(minutes: 1),
         (_) => _refreshOfflineStatus(),
@@ -134,14 +144,14 @@ class CatalogPageState extends State<CatalogPage> {
           ],
         ),
         actions: [
-          if (widget.user.role == 'Admin' &&
+          if (widget.user.userRole == UserRole.admin &&
               widget.onOpenOfflineReconciliation != null)
             IconButton(
               tooltip: 'Pencocokan transaksi offline',
               onPressed: widget.onOpenOfflineReconciliation,
               icon: const Icon(Icons.fact_check_outlined),
             ),
-          if (canUseOfflineSales(widget.user.role) &&
+          if (canUseOfflineSales(widget.user.userRole) &&
               widget.offlineTransactionSyncService != null)
             CatalogOfflineQueueButton(
               queueCount: _queueCountFuture,
@@ -173,7 +183,7 @@ class CatalogPageState extends State<CatalogPage> {
       ),
       body: Column(
         children: [
-          _offlineStatusBanner(context),
+          _offlineQueueAndWarnings(context),
           CatalogActiveShiftBanner(
             shift: widget.activeShift,
             onManageShift: widget.onManageShift,
@@ -222,7 +232,7 @@ class CatalogPageState extends State<CatalogPage> {
 
   Future<int> _countQueueItems() async {
     final outletId = widget.outletId ?? widget.activeShift.outletId;
-    if (!canUseOfflineSales(widget.user.role) ||
+    if (!canUseOfflineSales(widget.user.userRole) ||
         outletId == null ||
         outletId.isEmpty) {
       return 0;
@@ -236,14 +246,14 @@ class CatalogPageState extends State<CatalogPage> {
   }
 
   void _refreshOfflineStatus() {
-    if (!mounted || !canUseOfflineSales(widget.user.role)) return;
+    if (!mounted || !canUseOfflineSales(widget.user.userRole)) return;
     setState(() {
       _queueCountFuture = _countQueueItems();
     });
   }
 
   Future<void> _loadAutoCloseSettings() async {
-    if (widget.user.role != 'Kasir') return;
+    if (widget.user.userRole != UserRole.cashier) return;
 
     final result = await widget.autoCloseSettingsProvider.getAutoCloseSettings(
       role: widget.user.role,
@@ -269,7 +279,7 @@ class CatalogPageState extends State<CatalogPage> {
 
   Future<void> _openQueuePage(BuildContext context) async {
     final syncService = widget.offlineTransactionSyncService;
-    if (!canUseOfflineSales(widget.user.role) || syncService == null) {
+    if (!canUseOfflineSales(widget.user.userRole) || syncService == null) {
       return;
     }
     await Navigator.of(context).push(
@@ -287,8 +297,8 @@ class CatalogPageState extends State<CatalogPage> {
     _refreshOfflineStatus();
   }
 
-  Widget _offlineStatusBanner(BuildContext context) {
-    if (!canUseOfflineSales(widget.user.role) ||
+  Widget _offlineQueueAndWarnings(BuildContext context) {
+    if (!canUseOfflineSales(widget.user.userRole) ||
         widget.offlineTransactionSyncService == null) {
       return const SizedBox.shrink();
     }
@@ -307,6 +317,8 @@ class CatalogPageState extends State<CatalogPage> {
           queueCount: count,
           onOpenQueue: () => _openQueuePage(context),
         ),
+        showStatusAndMode: false,
+        showQueueInfo: false,
       );
     }
 
@@ -325,6 +337,8 @@ class CatalogPageState extends State<CatalogPage> {
           queueCount: count,
           onOpenQueue: () => _openQueuePage(context),
         ),
+        showStatusAndMode: false,
+        showQueueInfo: false,
       ),
     );
   }
@@ -366,7 +380,10 @@ class CatalogPageState extends State<CatalogPage> {
         value: cartCubit,
         child: ProductCartSheet(
           checkoutRepository: widget.checkoutRepository,
-          outletId: widget.outletId,
+          activeShift: widget.activeShift,
+          salesModeController: widget.salesModeController,
+          networkStatusController: widget.offlineNetworkStatusController,
+          outletsCubit: _outletsCubit,
           onCheckoutReturn: () async {
             await _openBillsKey.currentState?.reload();
             _refreshOfflineStatus();

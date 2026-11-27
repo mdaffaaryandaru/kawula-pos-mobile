@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
-import 'package:kawula_pos/features/transactions/presentation/widgets/transaction_receipt_card.dart';
 import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_formatters.dart';
 import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_receipt_mapper.dart';
+import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
+import 'package:kawula_pos/features/transactions/presentation/widgets/transaction_receipt_card.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class OfflineQueueSummary extends StatelessWidget {
   const OfflineQueueSummary({
@@ -139,7 +140,7 @@ class OfflineQueueTransactionTile extends StatelessWidget {
             ),
             if (record.lastError != null && record.lastError!.isNotEmpty)
               Text(
-                record.lastError!,
+                userFacingErrorMessage(record.lastError!),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
           ],

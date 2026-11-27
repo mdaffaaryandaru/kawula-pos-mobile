@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/discounts/domain/entities/discount_definition.dart';
 import 'package:kawula_pos/features/discounts/domain/repositories/discounts_repository.dart';
 import 'package:kawula_pos/features/discounts/presentation/bloc/discounts_cubit.dart';
+import 'package:kawula_pos/features/discounts/presentation/bloc/discounts_state.dart';
 import 'package:kawula_pos/features/discounts/presentation/widgets/discount_dialog.dart';
 import 'package:kawula_pos/features/products/presentation/widgets/product_management_helpers.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';

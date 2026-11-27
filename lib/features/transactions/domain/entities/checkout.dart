@@ -24,6 +24,46 @@ class CheckoutSettings {
   final String logoUrl;
 }
 
+class CheckoutAmountBreakdown {
+  const CheckoutAmountBreakdown({
+    required this.subtotal,
+    required this.discountAmount,
+    required this.taxableSubtotal,
+    required this.taxPercentage,
+    required this.taxAmount,
+    required this.serviceCharge,
+    required this.totalAmount,
+  });
+
+  factory CheckoutAmountBreakdown.calculate({
+    required num taxableSubtotal,
+    required num discountAmount,
+    required CheckoutSettings settings,
+    required bool useServiceCharge,
+  }) {
+    final taxAmount =
+        (taxableSubtotal * settings.taxPercentage / 100).round();
+    final serviceCharge = useServiceCharge ? settings.serviceCharge : 0;
+    return CheckoutAmountBreakdown(
+      subtotal: taxableSubtotal + discountAmount,
+      discountAmount: discountAmount,
+      taxableSubtotal: taxableSubtotal,
+      taxPercentage: settings.taxPercentage,
+      taxAmount: taxAmount,
+      serviceCharge: serviceCharge,
+      totalAmount: (taxableSubtotal + taxAmount + serviceCharge).round(),
+    );
+  }
+
+  final num subtotal;
+  final num discountAmount;
+  final num taxableSubtotal;
+  final num taxPercentage;
+  final num taxAmount;
+  final num serviceCharge;
+  final num totalAmount;
+}
+
 class CheckoutResult {
   const CheckoutResult({
     required this.id,
@@ -66,6 +106,32 @@ class CheckoutResult {
   final bool isOpenBill;
   final String outletName;
   final String cashierName;
+
+  CheckoutResult withFallbackDetails({
+    String outletName = '',
+    String tableNumber = '',
+    String memberName = '',
+  }) => CheckoutResult(
+    id: id,
+    status: status,
+    totalAmount: totalAmount,
+    paymentMethod: paymentMethod,
+    paidAmount: paidAmount,
+    changeAmount: changeAmount,
+    createdAt: createdAt,
+    subtotal: subtotal,
+    taxAmount: taxAmount,
+    serviceCharge: serviceCharge,
+    discountAmount: discountAmount,
+    items: items,
+    notes: notes,
+    tableNumber: this.tableNumber.isEmpty ? tableNumber : this.tableNumber,
+    memberName: this.memberName.isEmpty ? memberName : this.memberName,
+    isOffline: isOffline,
+    isOpenBill: isOpenBill,
+    outletName: this.outletName.isEmpty ? outletName : this.outletName,
+    cashierName: cashierName,
+  );
 }
 
 class CheckoutResultItem {

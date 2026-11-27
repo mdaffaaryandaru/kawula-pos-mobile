@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 // Project imports:
 import 'package:kawula_pos/features/inventories/domain/entities/inventory_item.dart';
 import 'package:kawula_pos/features/inventories/domain/repositories/inventory_repository.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class InventoryMutationsDialog extends StatefulWidget {
   const InventoryMutationsDialog({
@@ -49,7 +51,7 @@ class _InventoryMutationsDialogState extends State<InventoryMutationsDialog> {
                 height: 140,
                 child: Center(
                   child: Text(
-                    'Riwayat stok gagal dimuat.\n${snapshot.error}',
+                    userFacingErrorMessage(snapshot.error!),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -132,6 +134,4 @@ class _MutationTile extends StatelessWidget {
 String _format(num value) =>
     value == value.toInt() ? value.toInt().toString() : value.toString();
 
-String _formatDate(DateTime value) =>
-    '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} '
-    '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+String _formatDate(DateTime value) => DateFormatter.formatDateTime(value);

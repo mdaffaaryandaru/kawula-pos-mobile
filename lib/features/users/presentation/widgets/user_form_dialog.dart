@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 
 class UserFormDialog extends StatefulWidget {
   const UserFormDialog({super.key, this.user});
@@ -29,7 +30,7 @@ class _UserFormDialogState extends State<UserFormDialog> {
     _emailController = TextEditingController(text: widget.user?.email ?? '');
     _passwordController = TextEditingController();
     _pinController = TextEditingController();
-    _role = widget.user?.role ?? 'Kasir';
+    _role = widget.user?.role ?? UserRole.cashier.apiValue;
   }
 
   @override
@@ -169,12 +170,20 @@ class _UserFormDialogState extends State<UserFormDialog> {
                     DropdownButtonFormField<String>(
                       initialValue: _role,
                       decoration: const InputDecoration(labelText: 'Role'),
-                      items: const [
-                        DropdownMenuItem(value: 'Kasir', child: Text('Kasir')),
-                        DropdownMenuItem(value: 'Admin', child: Text('Admin')),
+                      items: [
+                        DropdownMenuItem(
+                          value: UserRole.cashier.apiValue,
+                          child: Text('Kasir'),
+                        ),
+                        DropdownMenuItem(
+                          value: UserRole.admin.apiValue,
+                          child: Text('Admin'),
+                        ),
                       ],
                       onChanged: (value) =>
-                          setState(() => _role = value ?? 'Kasir'),
+                          setState(
+                            () => _role = value ?? UserRole.cashier.apiValue,
+                          ),
                     ),
                   ],
                 ),

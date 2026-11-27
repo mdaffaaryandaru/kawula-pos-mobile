@@ -1,19 +1,19 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
-import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_cubit.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_state.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/shift_close_form.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/shift_dialog_components.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/shift_formatters.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/shift_open_form.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 enum ShiftDialogMode { opening, closing }
 
@@ -94,7 +94,7 @@ class _ShiftActionDialogState extends State<_ShiftActionDialog> {
   Future<void> _closeShift(ActiveShift shift) async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (canUseOfflineSales(widget.user.role) &&
+    if (canUseOfflineSales(widget.user.userRole) &&
         widget.loadUnresolvedOfflineTransactionCount != null) {
       try {
         final unresolvedCount =
@@ -136,7 +136,8 @@ class _ShiftActionDialogState extends State<_ShiftActionDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Antrean offline tidak dapat diperiksa. Shift tidak ditutup: $error',
+              'Antrean offline tidak dapat diperiksa. Shift tidak ditutup. '
+              '${userFacingErrorMessage(error)}',
             ),
           ),
         );
@@ -186,7 +187,9 @@ class _ShiftActionDialogState extends State<_ShiftActionDialog> {
 
     await context.read<ShiftsCubit>().closeShift(
       actualCash: actualCash,
-      pin: widget.user.role == 'Admin' ? null : _closePinController.text,
+      pin: widget.user.userRole == UserRole.admin
+          ? null
+          : _closePinController.text,
       notes: _notesController.text,
     );
   }
@@ -297,7 +300,7 @@ class _ShiftActionDialogState extends State<_ShiftActionDialog> {
     actualCashController: _actualCashController,
     notesController: _notesController,
     pinController: _closePinController,
-    requiresPin: widget.user.role != 'Admin',
+    requiresPin: widget.user.userRole != UserRole.admin,
     isClosing: isClosing,
     onCloseShift: () => _closeShift(shift),
     onCloseDialog: () => Navigator.of(context).pop(),

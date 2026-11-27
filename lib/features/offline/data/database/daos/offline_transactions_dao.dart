@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
-
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/offline/data/database/app_database.dart';
 import 'package:kawula_pos/features/offline/data/database/json_payload.dart';
+import 'package:uuid/uuid.dart';
 
 enum OfflineTransactionStatus {
   pendingSync('pending_sync'),
@@ -154,7 +154,7 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
     _validateRequiredValue(adminUserId, 'adminUserId');
     _validateRequiredValue(outletId, 'outletId');
     _validateRequiredValue(reason, 'reason');
-    if (adminRole != 'Admin') {
+    if (UserRole.fromApiValue(adminRole) != UserRole.admin) {
       throw ArgumentError.value(adminRole, 'adminRole', 'Role Admin wajib.');
     }
     if (resolutionType == 'matched_existing_remote' &&

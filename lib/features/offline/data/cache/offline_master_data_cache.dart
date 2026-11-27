@@ -1,11 +1,12 @@
-import 'dart:convert';
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/offline/data/database/app_database.dart';
 import 'package:kawula_pos/features/offline/data/database/daos/cached_records_dao.dart';
 import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 
 class OfflineMasterDataCache implements OfflineNetworkStatusController {
   OfflineMasterDataCache(this._dao, [this._userId, this._outletId, this._role])
@@ -61,7 +62,7 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
   }) {
     final dao = _dao;
     if (dao == null ||
-        !canUseOfflineSales(role) ||
+        !canUseOfflineSales(UserRole.fromApiValue(role)) ||
         userId.trim().isEmpty ||
         outletId == null ||
         outletId.trim().isEmpty) {
@@ -84,7 +85,8 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
     required String role,
     required Object? payload,
   }) async {
-    if (!canUseOfflineSales(role) || userId.trim().isEmpty) {
+    if (!canUseOfflineSales(UserRole.fromApiValue(role)) ||
+        userId.trim().isEmpty) {
       throw ArgumentError(
         'Snapshot sesi tidak memiliki role Offline Sales yang valid.',
       );
@@ -95,7 +97,9 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
       throw ArgumentError('Profil cache tidak sesuai dengan pemilik sesi.');
     }
     final dao = _requireDao();
-    final otherRole = role == 'Admin' ? 'Kasir' : 'Admin';
+    final otherRole = UserRole.fromApiValue(role) == UserRole.admin
+        ? UserRole.cashier.apiValue
+        : UserRole.admin.apiValue;
     await dao.deleteCache(
       'offline_sales_session_profile',
       jsonEncode([userId, otherRole]),
@@ -110,16 +114,19 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
   Future<Object?> readOfflineSalesProfile(String userId, {String? role}) async {
     if (userId.trim().isEmpty) return null;
     final cacheRole = role ?? _role;
-    if (cacheRole != null && !canUseOfflineSales(cacheRole)) return null;
+    if (cacheRole != null &&
+        !canUseOfflineSales(UserRole.fromApiValue(cacheRole))) {
+      return null;
+    }
     final dao = _requireDao();
     final record = cacheRole == null
         ? await dao.getCache(
                 'offline_sales_session_profile',
-                jsonEncode([userId, 'Admin']),
+                jsonEncode([userId, UserRole.admin.apiValue]),
               ) ??
               await dao.getCache(
                 'offline_sales_session_profile',
-                jsonEncode([userId, 'Kasir']),
+                jsonEncode([userId, UserRole.cashier.apiValue]),
               )
         : await dao.getCache(
             'offline_sales_session_profile',
@@ -127,7 +134,8 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
           );
     final legacyRecord =
         record ??
-        (cacheRole == null || cacheRole == 'Kasir'
+        (cacheRole == null ||
+                UserRole.fromApiValue(cacheRole) == UserRole.cashier
             ? await dao.getCache('cashier_session_profile', userId)
             : null);
     if (legacyRecord == null) return null;
@@ -135,7 +143,9 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
     if (payload is! Map<String, dynamic> ||
         payload['id'] != userId ||
         payload['role'] is! String ||
-        !canUseOfflineSales(payload['role'] as String) ||
+        !canUseOfflineSales(
+          UserRole.fromApiValue(payload['role'] as String),
+        ) ||
         (cacheRole != null && payload['role'] != cacheRole)) {
       return null;
     }
@@ -150,8 +160,8 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
     String? role,
     required Object? shift,
   }) async {
-    final cacheRole = role ?? _role ?? 'Kasir';
-    if (!canUseOfflineSales(cacheRole) ||
+    final cacheRole = role ?? _role ?? UserRole.cashier.apiValue;
+    if (!canUseOfflineSales(UserRole.fromApiValue(cacheRole)) ||
         userId.trim().isEmpty ||
         outletId.trim().isEmpty) {
       throw ArgumentError('Snapshot shift harus memiliki akun dan outlet.');
@@ -180,23 +190,26 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
   }) async {
     if (userId.trim().isEmpty) return null;
     final cacheRole = role ?? _role;
-    if (cacheRole != null && !canUseOfflineSales(cacheRole)) return null;
+    if (cacheRole != null &&
+        !canUseOfflineSales(UserRole.fromApiValue(cacheRole))) {
+      return null;
+    }
     final dao = _requireDao();
     final record = cacheRole == null
         ? await dao.getCache(
                 'cashier_session_shift',
-                jsonEncode([userId, 'Admin']),
+                jsonEncode([userId, UserRole.admin.apiValue]),
               ) ??
               await dao.getCache(
                 'cashier_session_shift',
-                jsonEncode([userId, 'Kasir']),
+                jsonEncode([userId, UserRole.cashier.apiValue]),
               ) ??
               await dao.getCache('cashier_session_shift', userId)
         : await dao.getCache(
                 'cashier_session_shift',
                 jsonEncode([userId, cacheRole]),
               ) ??
-              (cacheRole == 'Kasir'
+              (UserRole.fromApiValue(cacheRole) == UserRole.cashier
                   ? await dao.getCache('cashier_session_shift', userId)
                   : null);
     if (record == null) return null;
@@ -205,7 +218,8 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
         payload['user_id'] != userId ||
         (cacheRole != null &&
             payload['role'] != cacheRole &&
-            !(cacheRole == 'Kasir' && payload['role'] == null)) ||
+            !(UserRole.fromApiValue(cacheRole) == UserRole.cashier &&
+                payload['role'] == null)) ||
         payload['outlet_id'] is! String ||
         (payload['outlet_id'] as String).trim().isEmpty ||
         payload['status'] is! String ||
@@ -229,7 +243,8 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
         jsonEncode([userId, cacheRole]),
       );
     }
-    if (cacheRole == null || cacheRole == 'Kasir') {
+    if (cacheRole == null ||
+        UserRole.fromApiValue(cacheRole) == UserRole.cashier) {
       await dao.deleteCache('cashier_session_shift', userId);
     }
   }
@@ -270,7 +285,7 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
       cacheType,
       jsonEncode([userId, role, outletId, dataKey]),
     );
-    if (record == null && role == 'Kasir') {
+    if (record == null && UserRole.fromApiValue(role) == UserRole.cashier) {
       record = await dao.getCache(
         cacheType,
         jsonEncode([userId, outletId, dataKey]),
@@ -294,7 +309,7 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
       cacheType,
       jsonEncode([userId, role, outletId, dataKey]),
     );
-    if (record == null && role == 'Kasir') {
+    if (record == null && UserRole.fromApiValue(role) == UserRole.cashier) {
       record = await dao.getCache(
         cacheType,
         jsonEncode([userId, outletId, dataKey]),

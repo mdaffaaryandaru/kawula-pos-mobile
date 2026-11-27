@@ -1,6 +1,4 @@
 // Dart imports:
-import 'dart:async';
-
 // Flutter imports:
 import 'package:flutter/material.dart';
 
@@ -8,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/members/domain/entities/member.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/cart_cubit.dart';
 import 'package:kawula_pos/features/transactions/presentation/bloc/checkout_cubit.dart';
 import 'package:kawula_pos/features/transactions/presentation/bloc/checkout_state.dart';
@@ -33,18 +30,7 @@ class CheckoutPage extends StatefulWidget {
 class CheckoutPageState extends State<CheckoutPage> {
   final cashController = TextEditingController();
   final pinController = TextEditingController();
-  final memberSearchController = TextEditingController();
-  final tableNumberController = TextEditingController();
-  final memberSearchFocusNode = FocusNode();
-  Timer? memberSearchTimer;
-  List<Member> memberResults = const [];
-  Member? selectedMember;
-  bool isSearchingMembers = false;
-  bool isClaimingReward = false;
-  String? memberSearchError;
-  int memberSearchGeneration = 0;
   String? selectedMethodCode;
-  bool serviceChargeEnabled = true;
   bool openBill = false;
   String? validationMessage;
 
@@ -57,10 +43,6 @@ class CheckoutPageState extends State<CheckoutPage> {
   void dispose() {
     cashController.dispose();
     pinController.dispose();
-    memberSearchTimer?.cancel();
-    memberSearchController.dispose();
-    tableNumberController.dispose();
-    memberSearchFocusNode.dispose();
     super.dispose();
   }
 

@@ -1,7 +1,7 @@
-import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
-import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/offline/data/database/app_database.dart';
 import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
+import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
+import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 
 class OfflineTransactionQueueRepositoryImpl
     implements OfflineTransactionQueueRepository {

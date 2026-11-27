@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 // Project imports:
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
 
 class DashboardMetric {
   const DashboardMetric({
@@ -50,8 +51,7 @@ String formatDashboardRupiah(num amount) {
 String formatDashboardTime(DateTime? time) {
   if (time == null) return '--:--';
   final localTime = time.toLocal();
-  return '${localTime.hour.toString().padLeft(2, '0')}:'
-      '${localTime.minute.toString().padLeft(2, '0')}';
+  return DateFormatter.formatTime(localTime);
 }
 
 String formatDashboardDate(DateTime date) {

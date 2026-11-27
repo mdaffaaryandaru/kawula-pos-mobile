@@ -2,29 +2,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/payment_method/domain/entities/payment_method.dart';
 import 'package:kawula_pos/features/payment_method/domain/repositories/payment_methods_repository.dart';
-
-sealed class PaymentMethodsState {
-  const PaymentMethodsState();
-}
-
-final class PaymentMethodsLoading extends PaymentMethodsState {
-  const PaymentMethodsLoading();
-}
-
-final class PaymentMethodsLoaded extends PaymentMethodsState {
-  const PaymentMethodsLoaded({required this.paymentMethods, this.errorMessage});
-
-  final List<PaymentMethod> paymentMethods;
-  final String? errorMessage;
-}
-
-final class PaymentMethodsFailure extends PaymentMethodsState {
-  const PaymentMethodsFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/payment_method/presentation/bloc/payment_methods_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class PaymentMethodsCubit extends Cubit<PaymentMethodsState> {
   PaymentMethodsCubit(this._repository) : super(const PaymentMethodsLoading());
@@ -93,7 +73,6 @@ class PaymentMethodsCubit extends Cubit<PaymentMethodsState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

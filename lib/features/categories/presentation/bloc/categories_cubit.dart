@@ -2,29 +2,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/categories/domain/entities/managed_category.dart';
 import 'package:kawula_pos/features/categories/domain/repositories/categories_repository.dart';
-
-sealed class CategoriesState {
-  const CategoriesState();
-}
-
-final class CategoriesLoading extends CategoriesState {
-  const CategoriesLoading();
-}
-
-final class CategoriesLoaded extends CategoriesState {
-  const CategoriesLoaded({required this.categories, this.errorMessage});
-
-  final List<ManagedCategory> categories;
-  final String? errorMessage;
-}
-
-final class CategoriesFailure extends CategoriesState {
-  const CategoriesFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/categories/presentation/bloc/categories_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class CategoriesCubit extends Cubit<CategoriesState> {
   CategoriesCubit(this._repository) : super(const CategoriesLoading());
@@ -87,7 +67,6 @@ class CategoriesCubit extends Cubit<CategoriesState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

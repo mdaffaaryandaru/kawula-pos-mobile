@@ -2,36 +2,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/outlets/domain/entities/outlet.dart';
 import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
-import 'package:kawula_pos/features/table_areas/domain/entities/table_area.dart';
 import 'package:kawula_pos/features/table_areas/domain/repositories/table_areas_repository.dart';
-
-sealed class TableAreasState {
-  const TableAreasState();
-}
-
-final class TableAreasLoading extends TableAreasState {
-  const TableAreasLoading();
-}
-
-final class TableAreasLoaded extends TableAreasState {
-  const TableAreasLoaded({
-    required this.areas,
-    required this.outlets,
-    this.errorMessage,
-  });
-
-  final List<TableArea> areas;
-  final List<Outlet> outlets;
-  final String? errorMessage;
-}
-
-final class TableAreasFailure extends TableAreasState {
-  const TableAreasFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/table_areas/presentation/bloc/table_areas_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class TableAreasCubit extends Cubit<TableAreasState> {
   TableAreasCubit(this._repository, this._outletsRepository)
@@ -101,7 +75,6 @@ class TableAreasCubit extends Cubit<TableAreasState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

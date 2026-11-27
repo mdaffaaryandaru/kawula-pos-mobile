@@ -80,6 +80,7 @@ class CheckoutResultModel extends CheckoutResult {
     super.notes,
     super.tableNumber,
     super.memberName,
+    super.outletName,
   });
 
   factory CheckoutResultModel.fromJson(Map<String, dynamic> json) {
@@ -137,6 +138,7 @@ class CheckoutResultModel extends CheckoutResult {
           ? json['table_number'] as String
           : '',
       memberName: _referenceField(json['member_id'], 'name'),
+      outletName: _referenceField(json['outlet_id'], 'name'),
     );
   }
 }

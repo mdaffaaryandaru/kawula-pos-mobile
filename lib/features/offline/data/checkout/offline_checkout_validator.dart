@@ -1,17 +1,17 @@
 import 'dart:convert';
 
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
+import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
+import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
+import 'package:kawula_pos/features/offline/domain/exceptions/offline_checkout_exception.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/products/domain/entities/catalog_product.dart';
 import 'package:kawula_pos/features/products/domain/repositories/catalog_repository.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
-import 'package:kawula_pos/features/offline/domain/exceptions/offline_checkout_exception.dart';
-import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
-import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
-import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 
 class OfflineCheckoutValidationResult {
   const OfflineCheckoutValidationResult({
@@ -66,7 +66,7 @@ class OfflineCheckoutValidator {
     required num paidAmount,
     required bool openBill,
   }) async {
-    if (!canUseOfflineSales(user.role) ||
+    if (!canUseOfflineSales(user.userRole) ||
         cache.role != user.role ||
         !cache.shouldUseOfflineSalesData(salesModeController)) {
       throw StateError(

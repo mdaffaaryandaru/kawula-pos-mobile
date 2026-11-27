@@ -16,6 +16,7 @@ import 'package:kawula_pos/features/dashboard/presentation/widgets/admin_dashboa
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_cubit.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class AdminDashboardPage extends StatefulWidget {
@@ -220,9 +221,7 @@ class AdminDashboardPageState extends State<AdminDashboardPage> {
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
                           return DashboardLoadError(
-                            message:
-                                'Data transaksi gagal dimuat: '
-                                '${snapshot.error}',
+                            message: userFacingErrorMessage(snapshot.error!),
                             onRetry: refresh,
                           );
                         }

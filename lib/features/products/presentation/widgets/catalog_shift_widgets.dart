@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/auto_close_shift_schedule.dart';
 import 'package:kawula_pos/features/store_settings/domain/entities/store_settings.dart';
-import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class CatalogActiveShiftBanner extends StatelessWidget {
@@ -19,9 +20,7 @@ class CatalogActiveShiftBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final startTime = shift.startTime.toLocal();
-    final time =
-        '${startTime.hour.toString().padLeft(2, '0')}:'
-        '${startTime.minute.toString().padLeft(2, '0')}';
+    final time = DateFormatter.formatTime(startTime);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -137,9 +136,7 @@ class CatalogAutoCloseWarning extends StatelessWidget {
     }
 
     final remaining = autoCloseAt.difference(now);
-    final time =
-        '${autoCloseAt.hour.toString().padLeft(2, '0')}:'
-        '${autoCloseAt.minute.toString().padLeft(2, '0')}';
+    final time = DateFormatter.formatTime(autoCloseAt);
     final hours = remaining.inHours;
     final minutes = remaining.inMinutes.remainder(60);
     final remainingText = hours > 0

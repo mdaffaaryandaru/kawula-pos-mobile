@@ -2,29 +2,32 @@
 import 'dart:convert';
 
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/variant_groups/data/models/variant_group_models.dart';
 import 'package:kawula_pos/features/variant_groups/domain/entities/variant_group_definition.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class VariantGroupsRemoteDataSource {
-  VariantGroupsRemoteDataSource(this._client, this._baseUrl, this._readToken);
-
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
+class VariantGroupsRemoteDataSource extends BaseRemoteDataSource {
+  VariantGroupsRemoteDataSource(
+    super.client,
+    super.baseUrl,
+    super.readToken,
+  );
 
   Future<List<VariantGroupDefinitionModel>> getVariantGroupDefinitions() async {
-    final response = await _client.get(
-      _uri('variant-groups'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('variant-groups'),
+      headers: await authorizedHeaders(),
     );
-    final body = _decodeResponse(response, endpoint: 'GET /api/variant-groups');
+    final body = decodeResponse(
+      response,
+      errorPrefix: 'GET /api/variant-groups',
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (body is! List) {
       throw const ApiException('Respons daftar grup varian tidak valid.');
     }
@@ -42,11 +45,16 @@ class VariantGroupsRemoteDataSource {
 
   Future<List<VariantRecipeReferenceModel>>
   getVariantRecipeInventoryReferences() async {
-    final response = await _client.get(
-      _uri('inventories'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('inventories'),
+      headers: await authorizedHeaders(),
     );
-    final body = _decodeResponse(response, endpoint: 'GET /api/inventories');
+    final body = decodeResponse(
+      response,
+      errorPrefix: 'GET /api/inventories',
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (body is! List) {
       throw const ApiException('Respons referensi bahan varian tidak valid.');
     }
@@ -93,19 +101,18 @@ class VariantGroupsRemoteDataSource {
           )
           .toList(growable: false),
     };
-    final uri = _uri(
+    final uri = apiUri(
       groupId == null ? 'variant-groups' : 'variant-groups/$groupId',
     );
-    final headers = {
-      ...await _authorizedHeaders(),
-      'Content-Type': 'application/json',
-    };
+    final headers = await authorizedHeaders(includeContentType: true);
     final response = groupId == null
-        ? await _client.post(uri, headers: headers, body: jsonEncode(payload))
-        : await _client.patch(uri, headers: headers, body: jsonEncode(payload));
-    final body = _decodeResponse(
+        ? await client.post(uri, headers: headers, body: jsonEncode(payload))
+        : await client.patch(uri, headers: headers, body: jsonEncode(payload));
+    final body = decodeResponse(
       response,
-      endpoint: '${groupId == null ? 'POST' : 'PATCH'} /api/variant-groups',
+      errorPrefix: '${groupId == null ? 'POST' : 'PATCH'} /api/variant-groups',
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
     );
     if (body is! Map<String, dynamic>) {
       throw const ApiException('Respons server tidak valid.');
@@ -114,24 +121,13 @@ class VariantGroupsRemoteDataSource {
   }
 
   Future<void> deleteVariantGroup(String groupId) async {
-    final response = await _client.delete(
-      _uri('variant-groups/$groupId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.delete(
+      apiUri('variant-groups/$groupId'),
+      headers: await authorizedHeaders(),
     );
-    _decodeResponse(response, endpoint: 'DELETE /api/variant-groups/$groupId');
-  }
-
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Object? _decodeResponse(http.Response response, {required String endpoint}) {
-    return decodeApiResponse(
+    decodeResponse(
       response,
-      errorPrefix: endpoint,
+      errorPrefix: 'DELETE /api/variant-groups/$groupId',
       allowErrorMessageLists: true,
       emptyErrorMessageUsesFallback: true,
     );

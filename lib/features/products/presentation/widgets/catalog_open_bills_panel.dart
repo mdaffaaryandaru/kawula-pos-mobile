@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/open_bill_dialogs.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class CatalogOpenBillsSection extends StatefulWidget {
   const CatalogOpenBillsSection({super.key, required this.checkoutRepository});
@@ -42,7 +43,7 @@ class CatalogOpenBillsSectionState extends State<CatalogOpenBillsSection> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _errorMessage = error.toString());
+      setState(() => _errorMessage = userFacingErrorMessage(error));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -53,7 +54,7 @@ class CatalogOpenBillsSectionState extends State<CatalogOpenBillsSection> {
     if (!mounted) return;
     if (_errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Open bill gagal dimuat: $_errorMessage')),
+        SnackBar(content: Text(_errorMessage!)),
       );
       return;
     }
@@ -106,7 +107,8 @@ class CatalogOpenBillsSectionState extends State<CatalogOpenBillsSection> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Pembayaran berhasil, tetapi daftar open bill gagal diperbarui: $_errorMessage',
+              'Pembayaran berhasil, tetapi daftar open bill gagal diperbarui. '
+              '${userFacingErrorMessage(_errorMessage!)}',
             ),
           ),
         );
@@ -118,7 +120,9 @@ class CatalogOpenBillsSectionState extends State<CatalogOpenBillsSection> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Pembayaran gagal: $error')));
+          .showSnackBar(
+            SnackBar(content: Text(userFacingErrorMessage(error))),
+          );
     }
   }
 

@@ -7,16 +7,16 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kawula_pos/features/members/domain/entities/member.dart';
 import 'package:kawula_pos/features/members/domain/entities/member_reward_claim.dart';
+import 'package:kawula_pos/features/offline/data/database/app_database.dart';
+import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
+import 'package:kawula_pos/features/offline/data/services/offline_transaction_sync_service.dart';
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/admin_shift_detail.dart';
 import 'package:kawula_pos/features/shifts/domain/repositories/shifts_repository.dart';
-import 'package:kawula_pos/features/offline/data/services/offline_transaction_sync_service.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/features/offline/data/database/app_database.dart';
-import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
 
 void main() {
   late AppDatabase database;
@@ -92,6 +92,7 @@ void main() {
           'service_charge': 50,
           'payment_method': 'CASH',
           'paid_amount': 1100,
+          'notes': 'Pesanan dibungkus',
         },
         receiptSnapshot: {'store_name': 'Kawula'},
       );
@@ -133,6 +134,7 @@ void main() {
       expect(summary.successCount, 2);
       expect(summary.stopped, isFalse);
       expect(delegate.calls, ['product-1', 'product-2']);
+      expect(delegate.notes, ['Pesanan dibungkus', null]);
       expect(rows.every((row) => row.status == 'synced'), isTrue);
       expect(rows.map((row) => row.remoteTransactionId), [
         'server-1',
@@ -966,6 +968,7 @@ int insertTransactionCallCount = 0;
 
 class _FakeCheckoutRepository implements CheckoutRepository {
   final List<String> calls = <String>[];
+  final List<String?> notes = <String?>[];
   final Map<int, Object> failures = <int, Object>{};
   Completer<void>? createGate;
   Completer<void>? createStarted;
@@ -1039,6 +1042,7 @@ class _FakeCheckoutRepository implements CheckoutRepository {
     required bool openBill,
     String? memberId,
     String? tableNumber,
+    String? notes,
   }) async {
     _callCount++;
     final call = _callCount;
@@ -1051,6 +1055,7 @@ class _FakeCheckoutRepository implements CheckoutRepository {
     final item = items.first;
     final id = resultId ?? 'server-$call';
     calls.add(item.product.id);
+    this.notes.add(notes);
     return CheckoutResult(
       id: id,
       status: 'paid',

@@ -3,22 +3,18 @@ import 'dart:typed_data';
 
 // Package imports:
 import 'package:http/http.dart' as http;
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-
 // Project imports:
 import 'package:kawula_pos/config/api_config.dart';
 import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 String formatTransactionReceiptDate(DateTime? date) {
   if (date == null) return 'Tidak tersedia';
   final localDate = date.toLocal();
-  final day = localDate.day.toString().padLeft(2, '0');
-  final month = localDate.month.toString().padLeft(2, '0');
-  final hour = localDate.hour.toString().padLeft(2, '0');
-  final minute = localDate.minute.toString().padLeft(2, '0');
-  return '$day/$month/${localDate.year} $hour:$minute';
+  return DateFormatter.formatDateTime(localDate);
 }
 
 String resolveTransactionReceiptLogoUrl(String url) {
@@ -161,7 +157,7 @@ pw.Document buildTransactionReceiptPdf(
           _receiptPdfRow('Pembayaran', 'Belum lunas'),
         if (receipt.notes.isNotEmpty) ...[
           pw.SizedBox(height: 6),
-          pw.Text('Catatan transaksi: ${receipt.notes}'),
+          pw.Text('Catatan Struk: ${receipt.notes}'),
         ],
         pw.SizedBox(height: 12),
         pw.Center(child: pw.Text('Terima kasih')),

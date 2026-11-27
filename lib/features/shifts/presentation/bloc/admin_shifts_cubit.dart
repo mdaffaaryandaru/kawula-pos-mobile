@@ -2,35 +2,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/admin_shift_detail.dart';
 import 'package:kawula_pos/features/shifts/domain/repositories/admin_shifts_repository.dart';
-
-sealed class AdminShiftsState {
-  const AdminShiftsState();
-}
-
-final class AdminShiftsLoading extends AdminShiftsState {
-  const AdminShiftsLoading();
-}
-
-final class AdminShiftsLoaded extends AdminShiftsState {
-  const AdminShiftsLoaded({
-    required this.shifts,
-    required this.statusFilter,
-    this.errorMessage,
-  });
-
-  final List<ActiveShift> shifts;
-  final String? statusFilter;
-  final String? errorMessage;
-}
-
-final class AdminShiftsFailure extends AdminShiftsState {
-  const AdminShiftsFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/shifts/presentation/bloc/admin_shifts_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class AdminShiftsCubit extends Cubit<AdminShiftsState> {
   AdminShiftsCubit(this._repository) : super(const AdminShiftsLoading());
@@ -101,7 +76,6 @@ class AdminShiftsCubit extends Cubit<AdminShiftsState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

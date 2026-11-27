@@ -1,27 +1,32 @@
 import 'dart:async';
 
-// Flutter imports:
-import 'package:flutter/material.dart';
-
 // Package imports:
 import 'package:connectivity_plus/connectivity_plus.dart';
+// Flutter imports:
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/auth/presentation/bloc/auth_cubit.dart';
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
 import 'package:kawula_pos/features/dashboard/presentation/pages/admin_dashboard_page.dart';
+import 'package:kawula_pos/features/dashboard/presentation/pages/cashier_management_page.dart';
 import 'package:kawula_pos/features/dashboard/presentation/widgets/offline_sales_tab.dart';
+import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
+import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
+import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
+import 'package:kawula_pos/features/products/presentation/widgets/catalog_offline_status_widgets.dart';
 import 'package:kawula_pos/features/shifts/domain/repositories/shifts_repository.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_cubit.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_state.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/auto_close_settings_provider.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
-import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
 import 'package:kawula_pos/features/transactions/presentation/pages/admin_transaction_report_page.dart';
 
 class CashierNavigationPage extends StatefulWidget {
@@ -29,6 +34,7 @@ class CashierNavigationPage extends StatefulWidget {
     super.key,
     required this.user,
     this.offlineNetworkStatusController,
+    this.offlineSalesModeController,
     required this.shiftsRepository,
     required this.checkoutRepository,
     required this.offlineTransactionQueueRepository,
@@ -36,10 +42,12 @@ class CashierNavigationPage extends StatefulWidget {
     required this.balancesRepository,
     this.offlineTransactionSyncService,
     required this.autoCloseSettingsProvider,
+    this.outletsRepository,
   });
 
   final AuthUser user;
   final OfflineNetworkStatusController? offlineNetworkStatusController;
+  final OfflineSalesModeController? offlineSalesModeController;
   final ShiftsRepository shiftsRepository;
   final CheckoutRepository checkoutRepository;
   final OfflineTransactionQueueRepository offlineTransactionQueueRepository;
@@ -47,6 +55,7 @@ class CashierNavigationPage extends StatefulWidget {
   final BalancesRepository balancesRepository;
   final OfflineTransactionSync? offlineTransactionSyncService;
   final AutoCloseSettingsProvider autoCloseSettingsProvider;
+  final OutletsRepository? outletsRepository;
 
   @override
   State<CashierNavigationPage> createState() => _CashierNavigationPageState();
@@ -69,7 +78,7 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
     _shiftsCubit = ShiftsCubit(widget.shiftsRepository)..loadActive();
     _pages = List<Widget?>.filled(3, null);
     _pages[0] = _pageAt(0);
-    if (widget.user.role == 'Kasir' &&
+    if (widget.user.userRole == UserRole.cashier &&
         widget.offlineNetworkStatusController != null) {
       WidgetsBinding.instance.addObserver(this);
       _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
@@ -104,7 +113,7 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
   }
 
   Future<void> _refreshConnectivity() async {
-    if (widget.user.role != 'Kasir' ||
+    if (widget.user.userRole != UserRole.cashier ||
         widget.offlineNetworkStatusController == null) {
       return;
     }
@@ -174,13 +183,14 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
   }
 
   Widget _pageAt(int index) {
+    final salesModeController = widget.offlineSalesModeController;
     return switch (index) {
       0 => AdminDashboardPage(
         admin: widget.user,
         checkoutRepository: widget.checkoutRepository,
         onOpenCashier: () => _selectDestination(1),
-        onOpenReport: () => _selectDestination(2),
-        onOpenManagement: () => _selectDestination(1),
+        onOpenReport: _openReport,
+        onOpenManagement: () => _selectDestination(2),
         isCashier: true,
       ),
       1 => OfflineSalesTab(
@@ -191,11 +201,26 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
         offlineNetworkStatusController: widget.offlineNetworkStatusController,
         offlineTransactionSyncService: widget.offlineTransactionSyncService,
         autoCloseSettingsProvider: widget.autoCloseSettingsProvider,
+        outletsRepository: widget.outletsRepository,
       ),
-      2 => AdminTransactionReportPage(
+      2 => CashierManagementPage(
+        cashier: widget.user,
         checkoutRepository: widget.checkoutRepository,
         balancesRepository: widget.balancesRepository,
-        canRecordExpenses: false,
+        networkStatusController: widget.offlineNetworkStatusController,
+        onRefresh: () => unawaited(_refreshConnectivity()),
+        offlineStatusBanner: salesModeController == null
+            ? null
+            : OfflineSalesStatusPanel(
+                networkStatusController: widget.offlineNetworkStatusController,
+                salesModeController: salesModeController,
+                queueCount: widget.offlineTransactionSyncService == null
+                    ? null
+                    : _pendingQueueCount(),
+                onOpenQueue: widget.offlineTransactionSyncService == null
+                    ? null
+                    : _openOfflineQueue,
+              ),
       ),
       _ => const SizedBox.shrink(),
     };
@@ -228,9 +253,9 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
               label: 'Kasir',
             ),
             NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long),
-              label: 'Laporan',
+              icon: Icon(Icons.manage_accounts_outlined),
+              selectedIcon: Icon(Icons.manage_accounts),
+              label: 'Manajemen',
             ),
           ],
         ),
@@ -241,7 +266,66 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
   void _selectDestination(int index) {
     setState(() {
       _selectedIndex = index;
-      _pages[index] ??= _pageAt(index);
+      if (index == 2 || _pages[index] == null) _pages[index] = _pageAt(index);
     });
+  }
+
+  Future<int> _pendingQueueCount() async {
+    final state = _shiftsCubit.state;
+    if (!canUseOfflineSales(widget.user.userRole) ||
+        state is! ShiftsActive ||
+        state.shift.outletId == null ||
+        state.shift.outletId!.isEmpty) {
+      return 0;
+    }
+
+    return widget.offlineTransactionQueueRepository
+        .getUnresolvedTransactionCount(
+          ownerUserId: widget.user.id,
+          outletId: state.shift.outletId!,
+          shiftId: state.shift.id,
+        );
+  }
+
+  Future<void> _openOfflineQueue() async {
+    final syncService = widget.offlineTransactionSyncService;
+    final state = _shiftsCubit.state;
+    if (syncService == null ||
+        !canUseOfflineSales(widget.user.userRole) ||
+        state is! ShiftsActive ||
+        state.shift.outletId == null ||
+        state.shift.outletId!.isEmpty) {
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OfflineTransactionQueuePage(
+          user: widget.user,
+          outletId: state.shift.outletId!,
+          shiftId: state.shift.id,
+          queueRepository: widget.offlineTransactionQueueRepository,
+          syncService: syncService,
+          offlineNetworkStatusController:
+              widget.offlineNetworkStatusController,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (_selectedIndex == 2) _pages[2] = _pageAt(2);
+    });
+  }
+
+  void _openReport() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AdminTransactionReportPage(
+          checkoutRepository: widget.checkoutRepository,
+          balancesRepository: widget.balancesRepository,
+          canRecordExpenses: false,
+        ),
+      ),
+    );
   }
 }

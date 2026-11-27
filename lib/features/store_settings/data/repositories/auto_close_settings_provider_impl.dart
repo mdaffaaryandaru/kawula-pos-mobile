@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
-
+import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
 import 'package:kawula_pos/features/store_settings/data/models/store_settings_model.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/auto_close_settings_provider.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/store_settings_repository.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/framework/core/network/platform_network_exception.dart';
-import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
 
 class AutoCloseSettingsProviderImpl implements AutoCloseSettingsProvider {
   const AutoCloseSettingsProviderImpl({
@@ -53,7 +53,7 @@ class AutoCloseSettingsProviderImpl implements AutoCloseSettingsProvider {
             payload: StoreSettingsModel.fromEntity(settings).toJson(),
           );
         } on Exception catch (error) {
-          cacheError = 'Cache pengaturan auto-close gagal disimpan: $error';
+          cacheError = userFacingErrorMessage(error);
         }
       }
       return AutoCloseSettingsResult(
@@ -64,28 +64,32 @@ class AutoCloseSettingsProviderImpl implements AutoCloseSettingsProvider {
       scopedCache?.markOffline();
       return _loadCachedSettings(
         scopedCache,
-        unavailableReason: error.toString(),
+        unavailableReason: userFacingErrorMessage(error),
       );
     } on TimeoutException catch (error) {
       scopedCache?.markOffline();
       return _loadCachedSettings(
         scopedCache,
-        unavailableReason: error.toString(),
+        unavailableReason: userFacingErrorMessage(error),
       );
     } on ApiException catch (error) {
-      return AutoCloseSettingsResult(errorMessage: error.message);
+      return AutoCloseSettingsResult(
+        errorMessage: userFacingErrorMessage(error),
+      );
     } on FormatException catch (error) {
-      return AutoCloseSettingsResult(errorMessage: error.message);
+      return AutoCloseSettingsResult(
+        errorMessage: userFacingErrorMessage(error),
+      );
     } on Exception catch (error) {
       if (isPlatformNetworkException(error)) {
         scopedCache?.markOffline();
         return _loadCachedSettings(
           scopedCache,
-          unavailableReason: error.toString(),
+          unavailableReason: userFacingErrorMessage(error),
         );
       }
       return AutoCloseSettingsResult(
-        errorMessage: 'Pengaturan auto-close tidak dapat dimuat: $error',
+        errorMessage: userFacingErrorMessage(error),
       );
     }
   }
@@ -109,7 +113,7 @@ class AutoCloseSettingsProviderImpl implements AutoCloseSettingsProvider {
       );
     } on Exception catch (error) {
       return AutoCloseSettingsResult(
-        errorMessage: 'Cache pengaturan auto-close gagal dibaca: $error',
+        errorMessage: userFacingErrorMessage(error),
       );
     }
 
@@ -129,7 +133,7 @@ class AutoCloseSettingsProviderImpl implements AutoCloseSettingsProvider {
     } on FormatException catch (error) {
       return AutoCloseSettingsResult(
         isEstimated: true,
-        errorMessage: error.message,
+        errorMessage: userFacingErrorMessage(error),
       );
     }
   }

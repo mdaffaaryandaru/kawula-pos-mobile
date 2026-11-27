@@ -3,15 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/auth/presentation/bloc/auth_cubit.dart';
 import 'package:kawula_pos/features/auth/presentation/bloc/auth_state.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
 import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_transaction_reconciliation.dart';
-import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_formatters.dart';
 import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_reconciliation_widgets.dart';
+import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class AdminOfflineReconciliationPage extends StatefulWidget {
   const AdminOfflineReconciliationPage({
@@ -117,7 +119,7 @@ class _AdminOfflineReconciliationPageState
     final state = cubit.state;
     if (state is! AuthAuthenticated ||
         state.user.id != widget.admin.id ||
-        state.user.role != 'Admin' ||
+        state.user.userRole != UserRole.admin ||
         state.user.isOfflineSession) {
       return null;
     }
@@ -243,7 +245,7 @@ class _AdminOfflineReconciliationPageState
         _showMessage('Transaksi ditautkan ke ID server ${candidate.id}.');
       }
     } catch (error) {
-      if (mounted) _showMessage('pencocokan gagal: $error');
+      if (mounted) _showMessage(userFacingErrorMessage(error));
     } finally {
       if (mounted) setState(() => _isWorking = false);
     }
@@ -273,7 +275,7 @@ class _AdminOfflineReconciliationPageState
         );
       }
     } catch (error) {
-      if (mounted) _showMessage('Penyelesaian gagal: $error');
+      if (mounted) _showMessage(userFacingErrorMessage(error));
     } finally {
       if (mounted) setState(() => _isWorking = false);
     }
@@ -301,13 +303,13 @@ class _AdminOfflineReconciliationPageState
   @override
   Widget build(BuildContext context) {
     final authState = context.watch<AuthCubit>().state;
-    if (widget.admin.role != 'Admin' ||
+    if (widget.admin.userRole != UserRole.admin ||
         widget.outletId.trim().isEmpty ||
         !_outletActive ||
         !widget.isOutletActive() ||
         authState is! AuthAuthenticated ||
         authState.user.id != widget.admin.id ||
-        authState.user.role != 'Admin') {
+        authState.user.userRole != UserRole.admin) {
       return Scaffold(
         appBar: AppBar(title: const Text('Pencocokan transaksi offline')),
         body: const Center(child: Text('Akses outlet aktif tidak tersedia.')),
@@ -414,7 +416,7 @@ class _AdminOfflineReconciliationPageState
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('Gagal memuat antrean: ${snapshot.error}'),
+                    child: Text(userFacingErrorMessage(snapshot.error!)),
                   );
                 }
                 if (snapshot.connectionState == ConnectionState.waiting) {

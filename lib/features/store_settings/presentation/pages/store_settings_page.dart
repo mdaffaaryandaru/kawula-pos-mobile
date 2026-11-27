@@ -12,6 +12,8 @@ import 'package:kawula_pos/features/shared/domain/value_objects/image_upload_inp
 import 'package:kawula_pos/features/store_settings/domain/entities/store_settings.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/store_settings_repository.dart';
 import 'package:kawula_pos/features/store_settings/presentation/widgets/store_settings_form.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class StoreSettingsPage extends StatefulWidget {
   const StoreSettingsPage({
@@ -87,7 +89,7 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
           }
           if (snapshot.hasError && !_hasLoadedSettings) {
             return StoreSettingsLoadError(
-              message: 'Pengaturan toko gagal dimuat: ${snapshot.error}',
+              message: userFacingErrorMessage(snapshot.error!),
               onRetry: () => setState(() {
                 _settingsFuture = _loadSettings();
               }),
@@ -149,7 +151,7 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
       if (!mounted) return;
       setState(() {
         _isUploadingLogo = false;
-        _errorMessage = 'Logo gagal diunggah: $error';
+        _errorMessage = userFacingErrorMessage(error);
       });
     }
   }
@@ -166,9 +168,10 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
     );
     if (!mounted || time == null) return;
     setState(() {
-      _autoCloseShiftTime =
-          '${time.hour.toString().padLeft(2, '0')}:'
-          '${time.minute.toString().padLeft(2, '0')}';
+      _autoCloseShiftTime = DateFormatter.formatTimeParts(
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -203,7 +206,7 @@ class _StoreSettingsPageState extends State<StoreSettingsPage> {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _errorMessage = 'Pengaturan gagal disimpan: $error';
+        _errorMessage = userFacingErrorMessage(error);
       });
     }
   }

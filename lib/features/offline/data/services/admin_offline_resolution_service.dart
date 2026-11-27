@@ -1,21 +1,24 @@
-// ignore_for_file: prefer_initializing_formals
-
 import 'dart:convert';
 
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
-import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
-import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_transaction_reconciliation.dart';
+import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
+import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 
 class AdminOfflineResolutionService
     implements OfflineTransactionReconciliation {
   const AdminOfflineResolutionService({
     required OfflineTransactionQueueRepository queueRepository,
     required CheckoutRepository checkoutRepository,
-  }) : _queueRepository = queueRepository,
-       _checkoutRepository = checkoutRepository;
+  }) : this._(queueRepository, checkoutRepository);
+
+  const AdminOfflineResolutionService._(
+    this._queueRepository,
+    this._checkoutRepository,
+  );
 
   final OfflineTransactionQueueRepository _queueRepository;
   final CheckoutRepository _checkoutRepository;
@@ -126,7 +129,7 @@ class AdminOfflineResolutionService
   ) async {
     final admin = await verifyAdminSession();
     if (admin == null ||
-        admin.role != 'Admin' ||
+        admin.userRole != UserRole.admin ||
         admin.isOfflineSession ||
         admin.id.trim().isEmpty) {
       throw StateError(

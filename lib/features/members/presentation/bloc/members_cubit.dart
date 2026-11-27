@@ -1,37 +1,10 @@
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
-import 'package:kawula_pos/features/members/domain/entities/member.dart';
 import 'package:kawula_pos/features/members/domain/repositories/members_repository.dart';
-import 'package:kawula_pos/features/membership_programs/domain/entities/membership_program.dart';
+import 'package:kawula_pos/features/members/presentation/bloc/members_state.dart';
 import 'package:kawula_pos/features/membership_programs/domain/repositories/membership_programs_repository.dart';
-
-sealed class MembersState {
-  const MembersState();
-}
-
-final class MembersLoading extends MembersState {
-  const MembersLoading();
-}
-
-final class MembersLoaded extends MembersState {
-  const MembersLoaded({
-    required this.members,
-    required this.program,
-    this.errorMessage,
-  });
-
-  final List<Member> members;
-  final MembershipProgram program;
-  final String? errorMessage;
-}
-
-final class MembersFailure extends MembersState {
-  const MembersFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class MembersCubit extends Cubit<MembersState> {
   MembersCubit(this._repository, this._membershipProgramsRepository)
@@ -120,7 +93,6 @@ class MembersCubit extends Cubit<MembersState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

@@ -1,0 +1,6 @@
+# Default: LF untuk seluruh file teks
+* text=auto eol=lf
+
+# Windows batch scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf

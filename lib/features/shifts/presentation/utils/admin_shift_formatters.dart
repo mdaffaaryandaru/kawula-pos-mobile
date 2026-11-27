@@ -1,3 +1,5 @@
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+
 String adminShiftInitials(String value) {
   final parts = value
       .trim()
@@ -22,7 +24,5 @@ String formatAdminShiftRupiah(num amount) {
 String formatAdminShiftDateTime(DateTime? value) {
   if (value == null) return 'Waktu tidak tersedia';
   final local = value.toLocal();
-  String twoDigits(int number) => number.toString().padLeft(2, '0');
-  return '${twoDigits(local.day)}/${twoDigits(local.month)}/${local.year} '
-      '${twoDigits(local.hour)}:${twoDigits(local.minute)}';
+  return DateFormatter.formatDateTime(local);
 }

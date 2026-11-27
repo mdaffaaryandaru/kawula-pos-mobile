@@ -2,29 +2,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/outlets/domain/entities/outlet.dart';
 import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
-
-sealed class OutletsState {
-  const OutletsState();
-}
-
-final class OutletsLoading extends OutletsState {
-  const OutletsLoading();
-}
-
-final class OutletsLoaded extends OutletsState {
-  const OutletsLoaded({required this.outlets, this.errorMessage});
-
-  final List<Outlet> outlets;
-  final String? errorMessage;
-}
-
-final class OutletsFailure extends OutletsState {
-  const OutletsFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/outlets/presentation/bloc/outlets_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class OutletsCubit extends Cubit<OutletsState> {
   OutletsCubit(this._repository) : super(const OutletsLoading());
@@ -91,7 +71,6 @@ class OutletsCubit extends Cubit<OutletsState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

@@ -1,9 +1,9 @@
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/products/domain/repositories/catalog_repository.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/catalog_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class CatalogCubit extends Cubit<CatalogState> {
   CatalogCubit(this._repository) : super(const CatalogLoading());
@@ -82,7 +82,6 @@ class CatalogCubit extends Cubit<CatalogState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

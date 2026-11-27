@@ -12,7 +12,6 @@ import 'package:kawula_pos/features/products/presentation/pages/product_formatte
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/presentation/bloc/checkout_cubit.dart';
 import 'package:kawula_pos/features/transactions/presentation/pages/checkout_page.dart';
-import 'package:kawula_pos/features/transactions/presentation/widgets/checkout_member_widgets.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/checkout_shared_widgets.dart';
 
 extension CheckoutFormWidgets on CheckoutPageState {
@@ -25,11 +24,14 @@ extension CheckoutFormWidgets on CheckoutPageState {
     String? errorMessage,
   }) {
     final cart = context.watch<CartCubit>().state;
-    final taxAmount = (cart.estimatedSubtotal * settings.taxPercentage / 100)
-        .round();
-    final serviceCharge = serviceChargeEnabled ? settings.serviceCharge : 0;
-    final totalAmount = (cart.estimatedSubtotal + taxAmount + serviceCharge)
-        .round();
+    final amounts = CheckoutAmountBreakdown.calculate(
+      taxableSubtotal: cart.estimatedSubtotal,
+      discountAmount: cart.estimatedDiscount,
+      settings: settings,
+      useServiceCharge: cart.useServiceCharge,
+    );
+    final serviceCharge = amounts.serviceCharge;
+    final totalAmount = amounts.totalAmount;
     final methods = paymentMethods
         .where((method) => !method.isOpenBill)
         .toList(growable: false);
@@ -50,6 +52,12 @@ extension CheckoutFormWidgets on CheckoutPageState {
             message: 'ID outlet pada shift aktif tidak tersedia. Muat ulang shift sebelum membuat transaksi.',
           ),
         if (errorMessage != null) CheckoutInlineError(message: errorMessage),
+        if (isOffline &&
+            cart.selectedOutletId != null &&
+            cart.selectedOutletId != widget.outletId)
+          const CheckoutInlineError(
+            message: 'Mode penjualan offline hanya dapat menggunakan outlet shift aktif.',
+          ),
         if (isOffline)
           const CheckoutInlineError(
             message: 'Mode offline: transaksi disimpan di perangkat dan belum tersinkron. Stok merupakan estimasi dari data terakhir.',
@@ -77,6 +85,20 @@ extension CheckoutFormWidgets on CheckoutPageState {
                     ),
                   ],
                 ),
+                Text(
+                  'Outlet: ${cart.selectedOutletName.isNotEmpty ? cart.selectedOutletName : cart.selectedOutletId ?? widget.outletId ?? 'Belum dipilih'}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (cart.selectedMember case final member?)
+                  Text(
+                    'Member: ${member.name}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                if (cart.tableNumber.trim().isNotEmpty)
+                  Text(
+                    'No. meja: ${cart.tableNumber.trim()}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 const SizedBox(height: 8),
                 for (final item in cart.items)
                   Padding(
@@ -97,41 +119,27 @@ extension CheckoutFormWidgets on CheckoutPageState {
                     ),
                   ),
                 const Divider(height: 28),
-                CheckoutAmountRow(
-                  label: 'Subtotal estimasi',
-                  amount: cart.estimatedSubtotal.round(),
-                ),
-                CheckoutAmountRow(
-                  label: 'Pajak (${settings.taxPercentage}%)',
-                  amount: taxAmount,
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
+                CheckoutAmountRow(label: 'Subtotal', amount: amounts.subtotal),
+                if (amounts.discountAmount > 0)
+                  CheckoutAmountRow(
+                    label: 'Diskon produk',
+                    amount: -amounts.discountAmount,
                   ),
-                  child: CheckboxListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    dense: true,
-                    visualDensity: VisualDensity.compact,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Gunakan Biaya Layanan'),
-                    secondary: Text(formatRupiah(settings.serviceCharge)),
-                    value: serviceChargeEnabled,
-                    onChanged: isSubmitting
-                        ? null
-                        : (value) => updateState(() {
-                            serviceChargeEnabled = value ?? false;
-                            validationMessage = null;
-                          }),
+                if (amounts.discountAmount > 0)
+                  CheckoutAmountRow(
+                    label: 'Subtotal setelah diskon',
+                    amount: amounts.taxableSubtotal,
                   ),
-                ),
-                CheckoutAmountRow(
-                  label: 'Biaya layanan',
-                  amount: serviceCharge,
-                ),
+                if (amounts.taxAmount != 0)
+                  CheckoutAmountRow(
+                    label: 'Pajak (${settings.taxPercentage}%)',
+                    amount: amounts.taxAmount,
+                  ),
+                if (serviceCharge != 0)
+                  CheckoutAmountRow(
+                    label: 'Biaya layanan',
+                    amount: serviceCharge,
+                  ),
                 const Divider(height: 24),
                 CheckoutAmountRow(
                   label: 'Total estimasi',
@@ -142,25 +150,6 @@ extension CheckoutFormWidgets on CheckoutPageState {
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        memberSelector(context, isSubmitting),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: tableNumberController,
-              enabled: !isSubmitting,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'No. Meja (opsional)',
-                hintText: 'Contoh: A1 atau 12',
-                prefixIcon: Icon(Icons.table_bar_outlined),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -278,8 +267,8 @@ extension CheckoutFormWidgets on CheckoutPageState {
           onPressed:
               isSubmitting ||
                   cart.isEmpty ||
-                  widget.outletId == null ||
-                  widget.outletId!.isEmpty ||
+                  (cart.selectedOutletId ?? widget.outletId) == null ||
+                  (cart.selectedOutletId ?? widget.outletId)!.isEmpty ||
                   (!openBill && selectedMethod == null)
               ? null
               : () => _submit(
@@ -288,7 +277,6 @@ extension CheckoutFormWidgets on CheckoutPageState {
                   totalAmount,
                   serviceCharge,
                   cart.items,
-                  isOffline: isOffline,
                 ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -314,15 +302,23 @@ extension CheckoutFormWidgets on CheckoutPageState {
     CheckoutPaymentMethod? method,
     num totalAmount,
     num serviceCharge,
-    List<CartItem> items, {
-    required bool isOffline,
-  }) async {
+    List<CartItem> items,
+  ) async {
     final openBill = this.openBill;
+    final cart = context.read<CartCubit>().state;
+    final checkoutOutletId = cart.selectedOutletId ?? widget.outletId;
+    if (checkoutOutletId == null || checkoutOutletId.trim().isEmpty) {
+      updateState(
+        () => validationMessage = 'Pilih outlet aktif sebelum checkout.',
+      );
+      return;
+    }
     final cashAmount = method?.isCash == true
         ? _parseCashAmount()
         : totalAmount;
+    final isCurrentlyOffline = context.read<CheckoutCubit>().isOffline;
     final pin = pinController.text.trim();
-    if (!openBill && !isOffline && pin.length != 4) {
+    if (!openBill && !isCurrentlyOffline && pin.length != 4) {
       updateState(() => validationMessage = 'PIN harus terdiri dari 4 digit.');
       return;
     }
@@ -335,16 +331,20 @@ extension CheckoutFormWidgets on CheckoutPageState {
     }
     updateState(() => validationMessage = null);
     await context.read<CheckoutCubit>().submit(
-      outletId: widget.outletId!,
+      outletId: checkoutOutletId,
       items: items,
       estimatedTotal: totalAmount,
       serviceCharge: serviceCharge,
       paymentMethod: method?.code ?? 'OPEN_BILL',
       paidAmount: cashAmount,
-      pin: openBill || isOffline ? null : pin,
+      pin: openBill || isCurrentlyOffline ? null : pin,
       openBill: openBill,
-      memberId: selectedMember?.id,
-      tableNumber: tableNumberController.text.trim(),
+      memberId: cart.selectedMember?.id,
+      memberName: cart.selectedMember?.name ?? '',
+      tableNumber: cart.tableNumber.trim(),
+      notes: cart.receiptNotes.trim(),
+      shiftOutletId: widget.outletId,
+      outletName: cart.selectedOutletName,
     );
   }
 

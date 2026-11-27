@@ -2,7 +2,7 @@
 import 'dart:convert';
 
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/members/data/datasources/members_remote_data_source.dart';
@@ -11,21 +11,16 @@ import 'package:kawula_pos/features/members/domain/entities/member_reward_claim.
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/transactions/data/models/checkout_models.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class CheckoutRemoteDataSource {
+class CheckoutRemoteDataSource extends BaseRemoteDataSource {
   CheckoutRemoteDataSource(
-    this._client,
-    this._baseUrl,
-    this._readToken, {
+    super.client,
+    super.baseUrl,
+    super.readToken, {
     required this.membersRemoteDataSource,
   });
 
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
   final MembersRemoteDataSource membersRemoteDataSource;
 
   Future<List<Member>> searchMembers(String search) =>
@@ -35,11 +30,16 @@ class CheckoutRemoteDataSource {
       membersRemoteDataSource.claimReward(memberId);
 
   Future<List<CheckoutPaymentMethodModel>> getPaymentMethods() async {
-    final response = await _client.get(
-      _uri('payment-methods'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('payment-methods'),
+      headers: await authorizedHeaders(includeContentType: true),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! List) {
       throw const ApiException('Respons metode pembayaran tidak valid.');
     }
@@ -55,11 +55,16 @@ class CheckoutRemoteDataSource {
   }
 
   Future<CheckoutSettingsModel> getSettings() async {
-    final response = await _client.get(
-      _uri('store-settings'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('store-settings'),
+      headers: await authorizedHeaders(includeContentType: true),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons pengaturan toko tidak valid.');
     }
@@ -67,11 +72,16 @@ class CheckoutRemoteDataSource {
   }
 
   Future<List<TransactionRecordModel>> getTransactions() async {
-    final response = await _client.get(
-      _uri('transactions'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('transactions'),
+      headers: await authorizedHeaders(includeContentType: true),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! List) {
       throw const ApiException('Respons riwayat transaksi tidak valid.');
     }
@@ -88,11 +98,16 @@ class CheckoutRemoteDataSource {
   }
 
   Future<TransactionRecordModel> getTransaction(String transactionId) async {
-    final response = await _client.get(
-      _uri('transactions/$transactionId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('transactions/$transactionId'),
+      headers: await authorizedHeaders(includeContentType: true),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons detail transaksi tidak valid.');
     }
@@ -103,12 +118,17 @@ class CheckoutRemoteDataSource {
     required String transactionId,
     required String reason,
   }) async {
-    final response = await _client.patch(
-      _uri('transactions/$transactionId/cancel'),
-      headers: await _authorizedHeaders(),
+    final response = await client.patch(
+      apiUri('transactions/$transactionId/cancel'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({'reason': reason}),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons pembatalan transaksi tidak valid.');
     }
@@ -120,12 +140,17 @@ class CheckoutRemoteDataSource {
     required String pin,
     required String reason,
   }) async {
-    final response = await _client.post(
-      _uri('transactions/$transactionId/refund'),
-      headers: await _authorizedHeaders(),
+    final response = await client.post(
+      apiUri('transactions/$transactionId/refund'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({'pin': pin, 'reason': reason}),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons refund transaksi tidak valid.');
     }
@@ -138,16 +163,21 @@ class CheckoutRemoteDataSource {
     required num paidAmount,
     required String pin,
   }) async {
-    final response = await _client.patch(
-      _uri('transactions/$transactionId/pay'),
-      headers: await _authorizedHeaders(),
+    final response = await client.patch(
+      apiUri('transactions/$transactionId/pay'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({
         'payment_method': paymentMethod,
         'paid_amount': paidAmount,
         'pin': pin,
       }),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons pelunasan transaksi tidak valid.');
     }
@@ -165,7 +195,9 @@ class CheckoutRemoteDataSource {
     required bool openBill,
     String? memberId,
     String? tableNumber,
+    String? notes,
   }) async {
+    final transactionNotes = notes?.trim();
     final body = <String, Object>{
       'outlet_id': outletId,
       'items': items
@@ -193,39 +225,27 @@ class CheckoutRemoteDataSource {
       if (memberId != null && memberId.isNotEmpty) 'member_id': memberId,
       if (tableNumber != null && tableNumber.trim().isNotEmpty)
         'table_number': tableNumber.trim(),
+      if (transactionNotes != null && transactionNotes.isNotEmpty)
+        'notes': transactionNotes,
       if (openBill) 'status': 'pending',
       if (!openBill) 'paid_amount': paidAmount,
       if (!openBill && pin != null) 'pin': pin,
     };
-    final response = await _client.post(
-      _uri('transactions'),
-      headers: await _authorizedHeaders(),
+    final response = await client.post(
+      apiUri('transactions'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode(body),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons transaksi tidak valid.');
     }
     return CheckoutResultModel.fromJson(decoded);
   }
 
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {
-      ...buildAuthorizationHeaders(token),
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-  }
-
-  Object? _decodeResponse(http.Response response) {
-    return decodeApiResponse(
-      response,
-      allowEmptySuccess: false,
-      allowErrorMessageLists: true,
-      emptyErrorMessageUsesFallback: true,
-    );
-  }
 }

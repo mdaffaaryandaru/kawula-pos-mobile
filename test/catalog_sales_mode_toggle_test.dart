@@ -232,6 +232,54 @@ void main() {
     expect(openedQueue, isTrue);
   });
 
+  testWidgets('hides queue count in compact sales status when disabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CatalogOfflineStatusBanner(
+            status: OfflineNetworkStatus.online,
+            salesModeController: salesModeController,
+            queueCount: Future.value(2),
+            autoCloseSettingsError: null,
+            onOpenQueue: () {},
+            buildAutoCloseWarning: (_, _) => null,
+            showStatusAndMode: false,
+            showQueueInfo: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 transaksi menunggu sinkronisasi.'), findsNothing);
+    expect(find.text('Sinkronkan'), findsNothing);
+  });
+
+  testWidgets('shows queue count and sync action in management status panel', (
+    tester,
+  ) async {
+    var openedQueue = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OfflineSalesStatusPanel(
+            networkStatusController: networkStatusController,
+            salesModeController: salesModeController,
+            queueCount: Future.value(2),
+            onOpenQueue: () => openedQueue = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 transaksi menunggu sinkronisasi.'), findsOneWidget);
+    await tester.tap(find.text('Sinkronkan'));
+    expect(openedQueue, isTrue);
+  });
+
   testWidgets('fits a narrow screen without layout errors', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;

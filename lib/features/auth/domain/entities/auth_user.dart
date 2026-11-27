@@ -1,3 +1,5 @@
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
+
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -14,4 +16,6 @@ class AuthUser {
   final String role;
   final bool hasPin;
   final bool isOfflineSession;
+
+  UserRole? get userRole => UserRole.fromApiValue(role);
 }

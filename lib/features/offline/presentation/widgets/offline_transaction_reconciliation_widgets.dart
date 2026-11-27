@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
-import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_transaction_reconciliation.dart';
 import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_formatters.dart';
 import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_receipt_mapper.dart';
+import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
+import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/transaction_receipt_card.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 String offlineReconciliationStatusLabel(String status) => switch (status) {
   'pending_sync' => 'Menunggu pengiriman data',
@@ -164,7 +165,7 @@ class OfflineReconciliationTransactionDetailDialog extends StatelessWidget {
                 record.remoteTransactionId == null)
               const Text('Transaksi tidak tersinkron ke server.'),
             if (record.lastError != null)
-              Text('Alasan gagal: ${record.lastError}'),
+              Text(userFacingErrorMessage(record.lastError!)),
             const SizedBox(height: 12),
             const Text('Data struk:'),
             _buildLocalReceipt(record),

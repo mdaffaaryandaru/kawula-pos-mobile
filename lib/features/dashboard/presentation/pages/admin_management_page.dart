@@ -66,6 +66,7 @@ class AdminManagementPage extends StatelessWidget {
     this.tablesRepository,
     this.membersRepository,
     this.membershipProgramsRepository,
+    this.offlineStatusBanner,
   });
 
   final AuthUser admin;
@@ -88,6 +89,7 @@ class AdminManagementPage extends StatelessWidget {
   final TablesRepository? tablesRepository;
   final MembersRepository? membersRepository;
   final MembershipProgramsRepository? membershipProgramsRepository;
+  final Widget? offlineStatusBanner;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +100,7 @@ class AdminManagementPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ?offlineStatusBanner,
             Text(
               'KATALOG & PENJUALAN',
               style: Theme.of(context).textTheme.titleMedium,

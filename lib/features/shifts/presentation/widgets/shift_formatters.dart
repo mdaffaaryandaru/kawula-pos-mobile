@@ -1,3 +1,5 @@
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+
 String formatShiftRupiah(num amount) {
   final digits = amount.round().abs().toString();
   final grouped = digits.replaceAllMapped(
@@ -9,12 +11,15 @@ String formatShiftRupiah(num amount) {
 
 String formatShiftTime(DateTime dateTime) {
   final local = dateTime.toLocal();
-  return '${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}';
+  return DateFormatter.formatTime(local);
 }
 
 String formatShiftDateTime(DateTime dateTime) {
   final local = dateTime.toLocal();
-  final date = local.toIso8601String();
-  return '${date.substring(0, 10)} ${date.substring(11, 16)}';
+  return DateFormatter.formatDateTime(
+    local,
+    dateSeparator: '-',
+    yearFirst: true,
+    padYear: true,
+  );
 }

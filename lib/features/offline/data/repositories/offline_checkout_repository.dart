@@ -2,25 +2,24 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:uuid/uuid.dart';
-
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
 import 'package:kawula_pos/features/members/domain/entities/member.dart';
 import 'package:kawula_pos/features/members/domain/entities/member_reward_claim.dart';
+import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
+import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_payload_builder.dart';
+import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_validator.dart';
+import 'package:kawula_pos/features/offline/data/checkout/offline_receipt_snapshot_builder.dart';
+import 'package:kawula_pos/features/offline/data/database/app_database.dart';
+import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_checkout_mode_provider.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/products/domain/repositories/catalog_repository.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
-import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
-import 'package:kawula_pos/features/offline/data/database/app_database.dart';
 import 'package:kawula_pos/framework/core/network/platform_network_exception.dart';
-import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_payload_builder.dart';
-import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_validator.dart';
-import 'package:kawula_pos/features/offline/data/checkout/offline_receipt_snapshot_builder.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:uuid/uuid.dart';
 
 class OfflineCheckoutRepository
     implements CheckoutRepository, CheckoutModeProvider {
@@ -173,7 +172,7 @@ class OfflineCheckoutRepository
       tableNumber: receipt['table_number'] is String
           ? receipt['table_number'] as String
           : '',
-      notes: 'BELUM TERSINKRON',
+      notes: receipt['notes'] is String ? receipt['notes'] as String : '',
     );
   }
 
@@ -189,6 +188,7 @@ class OfflineCheckoutRepository
     required bool openBill,
     String? memberId,
     String? tableNumber,
+    String? notes,
   }) async {
     if (isOffline) {
       return _saveOfflineTransaction(
@@ -200,6 +200,7 @@ class OfflineCheckoutRepository
         openBill: openBill,
         memberId: memberId,
         tableNumber: tableNumber,
+        notes: notes,
         status: OfflineTransactionStatus.pendingSync,
       );
     }
@@ -216,6 +217,7 @@ class OfflineCheckoutRepository
         openBill: openBill,
         memberId: memberId,
         tableNumber: tableNumber,
+        notes: notes,
       );
       _cache.markOnline();
       return result;
@@ -230,6 +232,7 @@ class OfflineCheckoutRepository
         openBill: openBill,
         memberId: memberId,
         tableNumber: tableNumber,
+        notes: notes,
         lastError: error.toString(),
       );
     } on TimeoutException catch (error) {
@@ -243,6 +246,7 @@ class OfflineCheckoutRepository
         openBill: openBill,
         memberId: memberId,
         tableNumber: tableNumber,
+        notes: notes,
         lastError: error.toString(),
       );
     } on Exception catch (error) {
@@ -257,6 +261,7 @@ class OfflineCheckoutRepository
         openBill: openBill,
         memberId: memberId,
         tableNumber: tableNumber,
+        notes: notes,
         lastError: error.toString(),
       );
     }
@@ -271,6 +276,7 @@ class OfflineCheckoutRepository
     required bool openBill,
     required String? memberId,
     required String? tableNumber,
+    required String? notes,
     required String lastError,
   }) => _saveOfflineTransaction(
     outletId: outletId,
@@ -281,6 +287,7 @@ class OfflineCheckoutRepository
     openBill: openBill,
     memberId: memberId,
     tableNumber: tableNumber,
+    notes: notes,
     status: OfflineTransactionStatus.needsReconciliation,
     lastError: lastError,
   );
@@ -294,6 +301,7 @@ class OfflineCheckoutRepository
     required bool openBill,
     required String? memberId,
     required String? tableNumber,
+    required String? notes,
     required OfflineTransactionStatus status,
     String? lastError,
   }) async {
@@ -318,6 +326,7 @@ class OfflineCheckoutRepository
       tableNumber: tableNumber,
       openBill: openBill,
       paidAmount: paidAmount,
+      notes: notes,
     );
     final receiptSnapshot = const OfflineReceiptSnapshotBuilder().build(
       checkout: checkout,
@@ -332,6 +341,7 @@ class OfflineCheckoutRepository
       openBill: openBill,
       paidAmount: paidAmount,
       serviceCharge: serviceCharge,
+      notes: notes,
     );
 
     await _offlineTransactionsDao.saveOfflineTransaction(
@@ -376,9 +386,7 @@ class OfflineCheckoutRepository
             notes: item.notes,
           ),
       ],
-      notes: status == OfflineTransactionStatus.needsReconciliation
-          ? 'Status server belum dapat dipastikan: $lastError'
-          : 'BELUM TERSINKRON',
+      notes: notes?.trim() ?? '',
       tableNumber: tableNumber ?? '',
       isOffline: true,
       isOpenBill: openBill,

@@ -9,27 +9,25 @@ import 'package:kawula_pos/features/products/data/models/product_management_mode
 import 'package:kawula_pos/features/products/domain/entities/catalog_product.dart';
 import 'package:kawula_pos/features/shared/domain/value_objects/image_upload_input.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class ProductManagementRemoteDataSource {
+class ProductManagementRemoteDataSource extends BaseRemoteDataSource {
   ProductManagementRemoteDataSource(
-    this._client,
-    this._baseUrl,
-    this._readToken,
+    super.client,
+    super.baseUrl,
+    super.readToken,
   );
 
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
-
   Future<List<ManagedProductModel>> getProducts() async {
-    final response = await _client.get(
-      _uri('products'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('products'),
+      headers: await authorizedHeaders(),
     );
-    final body = _decodeResponse(response);
+    final body = decodeResponse(
+      response,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (body is! List) {
       throw const ApiException('Respons daftar produk tidak valid.');
     }
@@ -51,8 +49,8 @@ class ProductManagementRemoteDataSource {
       throw const ApiException('Maksimal 5 gambar produk sekali upload.');
     }
 
-    final request = http.MultipartRequest('POST', _uri('products/upload'));
-    request.headers.addAll(await _authorizedHeaders());
+    final request = http.MultipartRequest('POST', apiUri('products/upload'));
+    request.headers.addAll(await authorizedHeaders());
     final files = await Future.wait(
       images.map((image) async {
         final filename = image.fileName;
@@ -68,9 +66,13 @@ class ProductManagementRemoteDataSource {
       }),
     );
     request.files.addAll(files);
-    final streamedResponse = await _client.send(request);
+    final streamedResponse = await client.send(request);
     final response = await http.Response.fromStream(streamedResponse);
-    final body = _decodeResponse(response);
+    final body = decodeResponse(
+      response,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (body is! Map<String, dynamic> || body['urls'] is! List) {
       throw const ApiException('Respons upload gambar tidak valid.');
     }
@@ -113,12 +115,18 @@ class ProductManagementRemoteDataSource {
       'is_active': isActive,
       'discount_id': discountId,
     };
-    final uri = _uri(productId == null ? 'products' : 'products/$productId');
-    final headers = await _authorizedJsonHeaders();
+    final uri = apiUri(productId == null ? 'products' : 'products/$productId');
+    final headers = await authorizedHeaders(includeContentType: true);
     final response = productId == null
-        ? await _client.post(uri, headers: headers, body: jsonEncode(payload))
-        : await _client.patch(uri, headers: headers, body: jsonEncode(payload));
-    return ManagedProductModel.fromJson(_decodeObject(response));
+        ? await client.post(uri, headers: headers, body: jsonEncode(payload))
+        : await client.patch(uri, headers: headers, body: jsonEncode(payload));
+    return ManagedProductModel.fromJson(
+      decodeObjectResponse(
+        response,
+        allowErrorMessageLists: true,
+        emptyErrorMessageUsesFallback: true,
+      ),
+    );
   }
 
   Future<void> addRecipe({
@@ -128,9 +136,9 @@ class ProductManagementRemoteDataSource {
     required String unitId,
     required num conversionFactor,
   }) async {
-    final response = await _client.post(
-      _uri('products/$productId/recipes'),
-      headers: await _authorizedJsonHeaders(),
+    final response = await client.post(
+      apiUri('products/$productId/recipes'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({
         'inventory_id': inventoryId,
         'quantity': quantity,
@@ -138,48 +146,34 @@ class ProductManagementRemoteDataSource {
         'conversion_factor': conversionFactor,
       }),
     );
-    _decodeObject(response);
+    decodeObjectResponse(
+      response,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
   }
 
   Future<void> removeRecipe({
     required String productId,
     required int recipeIndex,
   }) async {
-    final response = await _client.delete(
-      _uri('products/$productId/recipes/$recipeIndex'),
-      headers: await _authorizedHeaders(),
+    final response = await client.delete(
+      apiUri('products/$productId/recipes/$recipeIndex'),
+      headers: await authorizedHeaders(),
     );
-    _decodeResponse(response);
+    decodeResponse(
+      response,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
   }
 
   Future<void> deleteProduct(String productId) async {
-    final response = await _client.delete(
-      _uri('products/$productId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.delete(
+      apiUri('products/$productId'),
+      headers: await authorizedHeaders(),
     );
-    _decodeResponse(response);
-  }
-
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Future<Map<String, String>> _authorizedJsonHeaders() async => {
-    ...await _authorizedHeaders(),
-    'Content-Type': 'application/json',
-  };
-
-  Map<String, dynamic> _decodeObject(http.Response response) {
-    final body = _decodeResponse(response);
-    if (body is Map<String, dynamic>) return body;
-    throw const ApiException('Respons server tidak valid.');
-  }
-
-  Object? _decodeResponse(http.Response response) {
-    return decodeApiResponse(
+    decodeResponse(
       response,
       allowErrorMessageLists: true,
       emptyErrorMessageUsesFallback: true,

@@ -1,27 +1,27 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_reconciliation.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
+import 'package:kawula_pos/features/offline/presentation/pages/admin_offline_reconciliation_page.dart';
+import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
+import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/cart_cubit.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/catalog_cubit.dart';
 import 'package:kawula_pos/features/products/presentation/pages/catalog_page.dart';
+import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_cubit.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_state.dart';
-import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/shift_action_dialog.dart';
-import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_reconciliation.dart';
-import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
-import 'package:kawula_pos/features/offline/presentation/pages/admin_offline_reconciliation_page.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/auto_close_settings_provider.dart';
-import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 
 class OfflineSalesTab extends StatelessWidget {
   const OfflineSalesTab({
@@ -33,6 +33,7 @@ class OfflineSalesTab extends StatelessWidget {
     this.offlineTransactionSyncService,
     this.offlineNetworkStatusController,
     required this.autoCloseSettingsProvider,
+    this.outletsRepository,
     this.catalogPageKey,
   });
 
@@ -43,6 +44,7 @@ class OfflineSalesTab extends StatelessWidget {
   final OfflineTransactionSync? offlineTransactionSyncService;
   final OfflineNetworkStatusController? offlineNetworkStatusController;
   final AutoCloseSettingsProvider autoCloseSettingsProvider;
+  final OutletsRepository? outletsRepository;
   final GlobalKey<CatalogPageState>? catalogPageKey;
 
   Future<int> _loadUnresolvedCount(ActiveShift activeShift) {
@@ -79,7 +81,12 @@ class OfflineSalesTab extends StatelessWidget {
         BlocProvider(
           create: (_) => CatalogCubit(scope.catalogRepository)..load(),
         ),
-        BlocProvider(create: (_) => CartCubit()),
+        BlocProvider(
+          create: (_) => CartCubit(
+            defaultOutletId: shift.outletId,
+            defaultOutletName: shift.outletName ?? '',
+          ),
+        ),
       ],
       child: CatalogPage(
         key: catalogPageKey,
@@ -92,8 +99,9 @@ class OfflineSalesTab extends StatelessWidget {
         autoCloseSettingsProvider: autoCloseSettingsProvider,
         offlineNetworkStatusController: networkStatus,
         salesModeController: scope.salesModeController,
+        outletsRepository: outletsRepository,
         onOpenOfflineReconciliation:
-            admin.role == 'Admin' &&
+            admin.userRole == UserRole.admin &&
                 offlineTransactionReconciliation != null &&
                 shift.outletId != null &&
                 shift.outletId!.isNotEmpty
@@ -135,9 +143,9 @@ class OfflineSalesTab extends StatelessWidget {
             user: admin,
             mode: ShiftDialogMode.closing,
             loadUnresolvedOfflineTransactionCount:
-                canUseOfflineSales(admin.role) ? _loadUnresolvedCount : null,
+                canUseOfflineSales(admin.userRole) ? _loadUnresolvedCount : null,
             onOpenOfflineQueue:
-                canUseOfflineSales(admin.role) &&
+                canUseOfflineSales(admin.userRole) &&
                     offlineTransactionSyncService != null
                 ? () {
                     Navigator.of(context).push(

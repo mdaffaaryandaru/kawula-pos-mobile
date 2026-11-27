@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:kawula_pos/features/members/data/models/member_model.dart';
 import 'package:kawula_pos/features/members/domain/entities/member.dart';
 import 'package:kawula_pos/features/members/domain/entities/member_reward_claim.dart';
+import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
+import 'package:kawula_pos/features/offline/data/cache/run_with_network_cache.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_checkout_mode_provider.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/transactions/data/models/checkout_models.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
-import 'package:kawula_pos/features/offline/data/cache/run_with_network_cache.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_checkout_mode_provider.dart';
 
 class OfflineCachedCheckoutRepository
     implements CheckoutRepository, CheckoutModeProvider {
@@ -197,6 +197,7 @@ class OfflineCachedCheckoutRepository
     required bool openBill,
     String? memberId,
     String? tableNumber,
+    String? notes,
   }) async {
     if (salesModeController?.mode == OfflineSalesMode.forceOffline) {
       throw StateError('Penyimpanan transaksi offline tidak tersedia.');
@@ -212,6 +213,7 @@ class OfflineCachedCheckoutRepository
       openBill: openBill,
       memberId: memberId,
       tableNumber: tableNumber,
+      notes: notes,
     );
   }
 }

@@ -8,10 +8,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/inventories/domain/entities/inventory_item.dart';
 import 'package:kawula_pos/features/inventories/domain/repositories/inventory_repository.dart';
 import 'package:kawula_pos/features/inventories/presentation/bloc/inventories_cubit.dart';
+import 'package:kawula_pos/features/inventories/presentation/bloc/inventories_state.dart';
 import 'package:kawula_pos/features/inventories/presentation/widgets/inventory_dialogs.dart';
 import 'package:kawula_pos/features/inventories/presentation/widgets/inventory_mutations_dialog.dart';
 import 'package:kawula_pos/features/product_units/domain/entities/product_unit.dart';
 import 'package:kawula_pos/features/product_units/domain/repositories/product_units_repository.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';
 import 'package:kawula_pos/framework/widgets/master_data_header.dart';
 import 'package:kawula_pos/framework/widgets/master_data_row_actions.dart';
@@ -311,7 +313,7 @@ class _InventoriesManagementPageState extends State<InventoriesManagementPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Satuan gagal dimuat: $error')));
+        ).showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
       }
     }
   }

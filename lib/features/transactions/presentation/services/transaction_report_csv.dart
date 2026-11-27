@@ -2,11 +2,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-// Package imports:
-import 'package:share_plus/share_plus.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+// Package imports:
+import 'package:share_plus/share_plus.dart';
 
 class TransactionReportCsv {
   const TransactionReportCsv._();
@@ -67,8 +67,6 @@ class TransactionReportCsv {
   }
 }
 
-String _fileDate(DateTime date) =>
-    '${date.year}${date.month.toString().padLeft(2, '0')}'
-    '${date.day.toString().padLeft(2, '0')}';
+String _fileDate(DateTime date) => DateFormatter.formatCompactDate(date);
 
 String _csvCell(String value) => '"${value.replaceAll('"', '""')}"';

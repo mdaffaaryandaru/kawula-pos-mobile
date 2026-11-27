@@ -8,10 +8,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/balances/domain/entities/balance.dart';
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
 import 'package:kawula_pos/features/balances/presentation/bloc/balances_cubit.dart';
+import 'package:kawula_pos/features/balances/presentation/bloc/balances_state.dart';
 import 'package:kawula_pos/features/balances/presentation/widgets/balance_edit_dialog.dart';
 import 'package:kawula_pos/features/balances/presentation/widgets/balances_overview.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class BalancesAdminPage extends StatefulWidget {
   const BalancesAdminPage({
@@ -131,7 +133,7 @@ class _BalancesAdminPageState extends State<BalancesAdminPage> {
       );
     } catch (error) {
       if (context.mounted) {
-        _showMessage(context, 'Metode pembayaran gagal dimuat: $error');
+        _showMessage(context, userFacingErrorMessage(error));
       }
     }
   }

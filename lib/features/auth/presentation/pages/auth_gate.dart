@@ -1,10 +1,9 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/features/auth/presentation/bloc/auth_cubit.dart';
 import 'package:kawula_pos/features/auth/presentation/bloc/auth_state.dart';
 import 'package:kawula_pos/features/auth/presentation/pages/login_page.dart';
@@ -14,13 +13,13 @@ import 'package:kawula_pos/features/balances/domain/repositories/balances_reposi
 import 'package:kawula_pos/features/dashboard/application/admin_dependencies.dart';
 import 'package:kawula_pos/features/dashboard/presentation/pages/admin_navigation_page.dart';
 import 'package:kawula_pos/features/dashboard/presentation/pages/cashier_navigation_page.dart';
+import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
+import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/auto_close_settings_provider.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
-import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({
@@ -64,7 +63,7 @@ class AuthGate extends StatelessWidget {
             AuthUnauthenticated() => LoginPage(
               errorMessage: state.errorMessage,
             ),
-            AuthAuthenticated() when state.user.role == 'Admin' =>
+            AuthAuthenticated() when state.user.userRole == UserRole.admin =>
               AdminNavigationPage(
                 key: ValueKey<(String, String)>((
                   state.user.id,
@@ -75,6 +74,7 @@ class AuthGate extends StatelessWidget {
                 shiftsRepository: offlineSalesRepositoryFactory
                     .shiftsRepositoryFor(state.user),
                 offlineNetworkStatusController: offlineNetworkStatusController,
+                offlineSalesModeController: offlineSalesModeController,
                 offlineTransactionSyncService: offlineTransactionSyncService,
                 checkoutRepository: checkoutRepository,
                 offlineTransactionQueueRepository:
@@ -84,7 +84,7 @@ class AuthGate extends StatelessWidget {
                 autoCloseSettingsProvider: autoCloseSettingsProvider,
               ),
             AuthAuthenticated()
-                when state.user.role == 'Kasir' &&
+                when state.user.userRole == UserRole.cashier &&
                     offlineNetworkStatusController != null =>
               CashierNavigationPage(
                 key: ValueKey<(String, String)>((
@@ -93,6 +93,7 @@ class AuthGate extends StatelessWidget {
                 )),
                 user: state.user,
                 offlineNetworkStatusController: offlineNetworkStatusController,
+                offlineSalesModeController: offlineSalesModeController,
                 shiftsRepository: offlineSalesRepositoryFactory
                     .shiftsRepositoryFor(state.user),
                 checkoutRepository: checkoutRepository,
@@ -102,10 +103,12 @@ class AuthGate extends StatelessWidget {
                 balancesRepository: balancesRepository,
                 offlineTransactionSyncService: offlineTransactionSyncService,
                 autoCloseSettingsProvider: autoCloseSettingsProvider,
+                outletsRepository: adminDependencies.outletsRepository,
               ),
             AuthAuthenticated() => CashierNavigationPage(
               key: ValueKey<(String, String)>((state.user.id, state.user.role)),
               user: state.user,
+              offlineSalesModeController: offlineSalesModeController,
               shiftsRepository: offlineSalesRepositoryFactory
                   .shiftsRepositoryFor(state.user),
               checkoutRepository: checkoutRepository,
@@ -115,6 +118,7 @@ class AuthGate extends StatelessWidget {
               balancesRepository: balancesRepository,
               offlineTransactionSyncService: offlineTransactionSyncService,
               autoCloseSettingsProvider: autoCloseSettingsProvider,
+              outletsRepository: adminDependencies.outletsRepository,
             ),
             AuthSessionFailure() => AuthSessionFailureView(
               message: state.message,

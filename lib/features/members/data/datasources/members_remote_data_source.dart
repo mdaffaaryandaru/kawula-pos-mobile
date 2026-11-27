@@ -8,30 +8,28 @@ import 'package:http/http.dart' as http;
 import 'package:kawula_pos/features/members/data/models/member_model.dart';
 import 'package:kawula_pos/features/members/data/models/member_reward_claim_model.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class MembersRemoteDataSource {
-  MembersRemoteDataSource(this._client, this._baseUrl, this._readToken);
-
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
+class MembersRemoteDataSource extends BaseRemoteDataSource {
+  MembersRemoteDataSource(
+    super.client,
+    super.baseUrl,
+    super.readToken,
+  );
 
   Future<List<MemberModel>> searchMembers(String search) =>
       getMembers(search: search);
 
   Future<List<MemberModel>> getMembers({String? search}) async {
-    final uri = _uri('members');
+    final uri = apiUri('members');
     final requestUri = search == null || search.isEmpty
         ? uri
         : uri.replace(queryParameters: {'search': search});
-    final response = await _client.get(
+    final response = await client.get(
       requestUri,
-      headers: await _authorizedHeaders(),
+      headers: await authorizedHeaders(),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response);
     if (decoded is! List) {
       throw const ApiException('Respons daftar member tidak valid.');
     }
@@ -50,9 +48,9 @@ class MembersRemoteDataSource {
     required String phoneNumber,
     required String email,
   }) async {
-    final response = await _client.post(
-      _uri('members'),
-      headers: await _authorizedJsonHeaders(),
+    final response = await client.post(
+      apiUri('members'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({
         'name': name.trim(),
         'phone_number': phoneNumber.trim(),
@@ -69,9 +67,9 @@ class MembersRemoteDataSource {
     required String email,
     required bool isActive,
   }) async {
-    final response = await _client.patch(
-      _uri('members/$memberId'),
-      headers: await _authorizedJsonHeaders(),
+    final response = await client.patch(
+      apiUri('members/$memberId'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({
         'name': name.trim(),
         'phone_number': phoneNumber.trim(),
@@ -83,19 +81,19 @@ class MembersRemoteDataSource {
   }
 
   Future<void> deleteMember(String memberId) async {
-    final response = await _client.delete(
-      _uri('members/$memberId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.delete(
+      apiUri('members/$memberId'),
+      headers: await authorizedHeaders(),
     );
-    _decodeResponse(response);
+    decodeResponse(response);
   }
 
   Future<MemberRewardClaimModel> claimReward(String memberId) async {
-    final response = await _client.post(
-      _uri('members/$memberId/claim-reward'),
-      headers: await _authorizedHeaders(),
+    final response = await client.post(
+      apiUri('members/$memberId/claim-reward'),
+      headers: await authorizedHeaders(),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response);
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons klaim reward member tidak valid.');
     }
@@ -103,26 +101,11 @@ class MembersRemoteDataSource {
   }
 
   Future<MemberModel> _memberFromResponse(http.Response response) async {
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response);
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons server member tidak valid.');
     }
     return MemberModel.fromJson(decoded);
   }
 
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Future<Map<String, String>> _authorizedJsonHeaders() async => {
-    ...await _authorizedHeaders(),
-    'Content-Type': 'application/json',
-  };
-
-  Object? _decodeResponse(http.Response response) {
-    return decodeApiResponse(response);
-  }
 }

@@ -3,6 +3,7 @@ import 'package:kawula_pos/features/discounts/domain/repositories/discounts_repo
 import 'package:kawula_pos/features/inventories/domain/repositories/inventory_repository.dart';
 import 'package:kawula_pos/features/members/domain/repositories/members_repository.dart';
 import 'package:kawula_pos/features/membership_programs/domain/repositories/membership_programs_repository.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_reconciliation.dart';
 import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
 import 'package:kawula_pos/features/payment_method/domain/repositories/payment_methods_repository.dart';
 import 'package:kawula_pos/features/product_units/domain/repositories/product_units_repository.dart';
@@ -11,7 +12,6 @@ import 'package:kawula_pos/features/products/domain/repositories/product_managem
 import 'package:kawula_pos/features/store_settings/domain/repositories/store_settings_repository.dart';
 import 'package:kawula_pos/features/table_areas/domain/repositories/table_areas_repository.dart';
 import 'package:kawula_pos/features/tables/domain/repositories/tables_repository.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_reconciliation.dart';
 import 'package:kawula_pos/features/users/domain/repositories/user_management_repository.dart';
 import 'package:kawula_pos/features/variant_groups/domain/repositories/variant_groups_repository.dart';
 

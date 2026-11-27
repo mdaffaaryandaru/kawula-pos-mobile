@@ -1,18 +1,17 @@
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
-
 // Project imports:
 import 'package:kawula_pos/features/auth/data/datasources/auth_local_data_source.dart';
-import 'package:kawula_pos/features/auth/data/models/auth_user_model.dart';
 import 'package:kawula_pos/features/auth/data/datasources/auth_remote_data_source.dart';
+import 'package:kawula_pos/features/auth/data/models/auth_user_model.dart';
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
 import 'package:kawula_pos/features/auth/domain/repositories/auth_repository.dart';
+import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
 import 'package:kawula_pos/framework/core/network/auth_session_expiry_handler.dart';
 import 'package:kawula_pos/framework/core/network/platform_network_exception.dart';
-import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
-import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl(
@@ -109,7 +108,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   Future<void> _saveVerifiedProfile(AuthUser user) async {
     final cache = masterDataCache;
-    if (!canUseOfflineSales(user.role) || cache == null) {
+    if (!canUseOfflineSales(user.userRole) || cache == null) {
       await _localDataSource.clearVerifiedOfflineSalesUserId();
       return;
     }
@@ -139,7 +138,7 @@ class AuthRepositoryImpl implements AuthRepository {
     );
     if (cached is! Map<String, dynamic>) return null;
     final user = AuthUserModel.fromJson(cached);
-    if (user.id != verifiedUserId || !canUseOfflineSales(user.role)) {
+    if (user.id != verifiedUserId || !canUseOfflineSales(user.userRole)) {
       return null;
     }
 

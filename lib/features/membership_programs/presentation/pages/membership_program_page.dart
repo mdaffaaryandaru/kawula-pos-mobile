@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/discounts/domain/repositories/discounts_repository.dart';
 import 'package:kawula_pos/features/membership_programs/domain/repositories/membership_programs_repository.dart';
 import 'package:kawula_pos/features/membership_programs/presentation/bloc/membership_program_cubit.dart';
+import 'package:kawula_pos/features/membership_programs/presentation/bloc/membership_program_state.dart';
 import 'package:kawula_pos/features/membership_programs/presentation/widgets/membership_program_form.dart';
 import 'package:kawula_pos/features/products/domain/repositories/catalog_repository.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';

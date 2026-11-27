@@ -1,5 +1,6 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
 
 String historyTypeLabel(String type) => switch (type) {
   'initial' => 'Saldo awal',
@@ -49,8 +50,10 @@ String formatBalanceRupiah(num amount) {
 
 String formatBalanceDateTime(DateTime value) {
   final local = value.toLocal();
-  String twoDigits(int number) => number.toString().padLeft(2, '0');
-  return '${twoDigits(local.day)}/${twoDigits(local.month)}/${local.year}, '
-      '${twoDigits(local.hour)}.${twoDigits(local.minute)}.'
-      '${twoDigits(local.second)}';
+  return DateFormatter.formatDateTime(
+    local,
+    dateTimeSeparator: ', ',
+    timeSeparator: '.',
+    includeSeconds: true,
+  );
 }

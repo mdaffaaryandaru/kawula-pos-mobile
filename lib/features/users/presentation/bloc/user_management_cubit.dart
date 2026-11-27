@@ -2,29 +2,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
 import 'package:kawula_pos/features/users/domain/repositories/user_management_repository.dart';
-
-sealed class UserManagementState {
-  const UserManagementState();
-}
-
-final class UserManagementLoading extends UserManagementState {
-  const UserManagementLoading();
-}
-
-final class UserManagementLoaded extends UserManagementState {
-  const UserManagementLoaded(this.users, {this.errorMessage});
-
-  final List<AuthUser> users;
-  final String? errorMessage;
-}
-
-final class UserManagementFailure extends UserManagementState {
-  const UserManagementFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/users/presentation/bloc/user_management_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class UserManagementCubit extends Cubit<UserManagementState> {
   UserManagementCubit(this._repository) : super(const UserManagementLoading());
@@ -122,7 +102,6 @@ class UserManagementCubit extends Cubit<UserManagementState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

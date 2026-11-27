@@ -10,6 +10,7 @@ import 'package:kawula_pos/features/outlets/domain/repositories/outlets_reposito
 import 'package:kawula_pos/features/table_areas/domain/entities/table_area.dart';
 import 'package:kawula_pos/features/table_areas/domain/repositories/table_areas_repository.dart';
 import 'package:kawula_pos/features/table_areas/presentation/bloc/table_areas_cubit.dart';
+import 'package:kawula_pos/features/table_areas/presentation/bloc/table_areas_state.dart';
 import 'package:kawula_pos/features/table_areas/presentation/widgets/table_area_dialog.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';
 import 'package:kawula_pos/framework/widgets/master_data_header.dart';

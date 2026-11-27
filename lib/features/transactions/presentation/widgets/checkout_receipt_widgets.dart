@@ -1,23 +1,22 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
+import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
 import 'package:kawula_pos/features/transactions/presentation/pages/checkout_page.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/checkout_receipt_actions.dart';
-import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/transaction_receipt_card.dart';
 
 extension CheckoutReceiptWidgets on CheckoutPageState {
   Widget completed(CheckoutResult result, CheckoutSettings settings) {
-    final isPending = result.isOpenBill || result.status.toLowerCase() == 'pending';
+    final isPending =
+        result.isOpenBill || result.status.toLowerCase() == 'pending';
     final needsAttention = isPending || result.isOffline;
     final theme = Theme.of(context);
     final receipt = TransactionReceiptData.fromCheckout(
       result: result,
       settings: settings,
-      memberName: selectedMember?.name ?? '',
-      tableNumber: tableNumberController.text.trim(),
+      memberName: result.memberName,
     );
 
     return SingleChildScrollView(
@@ -48,10 +47,10 @@ extension CheckoutReceiptWidgets on CheckoutPageState {
                 Text(
                   result.isOffline
                       ? result.status == 'needs_reconciliation'
-                          ? 'Status transaksi belum dapat dipastikan'
-                          : isPending
-                          ? 'Open Bill lokal tersimpan'
-                          : 'Transaksi tersimpan di perangkat'
+                            ? 'Status transaksi belum dapat dipastikan'
+                            : isPending
+                            ? 'Open Bill lokal tersimpan'
+                            : 'Transaksi tersimpan di perangkat'
                       : isPending
                       ? 'Open bill berhasil dibuat'
                       : 'Pembayaran berhasil',
@@ -64,8 +63,8 @@ extension CheckoutReceiptWidgets on CheckoutPageState {
                 Text(
                   result.isOffline
                       ? result.status == 'needs_reconciliation'
-                          ? 'Status server belum dapat dipastikan. Jangan kirim ulang transaksi ini.'
-                          : 'BELUM TERSINKRON — transaksi masih tersimpan di perangkat'
+                            ? 'Status server belum dapat dipastikan. Jangan kirim ulang transaksi ini.'
+                            : 'BELUM TERSINKRON — transaksi masih tersimpan di perangkat'
                       : isPending
                       ? 'Transaksi ini belum lunas'
                       : 'Transaksi berhasil dicatat',

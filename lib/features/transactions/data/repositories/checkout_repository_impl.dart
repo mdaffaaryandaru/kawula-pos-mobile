@@ -83,6 +83,7 @@ class CheckoutRepositoryImpl implements CheckoutRepository {
     required bool openBill,
     String? memberId,
     String? tableNumber,
+    String? notes,
   }) {
     return _remoteDataSource.createTransaction(
       outletId: outletId,
@@ -95,6 +96,7 @@ class CheckoutRepositoryImpl implements CheckoutRepository {
       openBill: openBill,
       memberId: memberId,
       tableNumber: tableNumber,
+      notes: notes,
     );
   }
 }

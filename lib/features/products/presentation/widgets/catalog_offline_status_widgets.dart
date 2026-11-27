@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class CatalogOfflineQueueButton extends StatelessWidget {
@@ -20,7 +21,7 @@ class CatalogOfflineQueueButton extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return IconButton(
-            tooltip: 'Antrean gagal dimuat: ${snapshot.error}',
+            tooltip: userFacingErrorMessage(snapshot.error!),
             onPressed: onOpenQueue,
             icon: Icon(
               Icons.sync_problem_rounded,
@@ -55,6 +56,8 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
     required this.autoCloseSettingsError,
     required this.onOpenQueue,
     required this.buildAutoCloseWarning,
+    this.showStatusAndMode = true,
+    this.showQueueInfo = true,
   });
 
   final OfflineNetworkStatus status;
@@ -64,6 +67,8 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
   final VoidCallback onOpenQueue;
   final Widget? Function(BuildContext context, int queueCount)
   buildAutoCloseWarning;
+  final bool showStatusAndMode;
+  final bool showQueueInfo;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<int>(
@@ -116,87 +121,126 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
 
         return Column(
           children: [
-            Container(
-              key: const ValueKey('catalog-sales-status-banner'),
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final connectionInfo = _buildConnectionInfo(
-                    context,
-                    networkLabel: networkLabel,
-                    accentColor: accentColor,
-                  );
-                  final salesModeControl = _buildSalesModeControl(
-                    context,
-                    isForceOffline: isForceOffline,
-                    description: modeDescription,
-                  );
+            if (showStatusAndMode)
+              Container(
+                key: const ValueKey('catalog-sales-status-banner'),
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: accentColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final connectionInfo = _buildConnectionInfo(
+                      context,
+                      networkLabel: networkLabel,
+                      accentColor: accentColor,
+                    );
+                    final salesModeControl = _buildSalesModeControl(
+                      context,
+                      isForceOffline: isForceOffline,
+                      description: modeDescription,
+                    );
 
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (constraints.maxWidth < 540) ...[
-                        connectionInfo,
-                        const SizedBox(height: 12),
-                        salesModeControl,
-                      ] else
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: connectionInfo),
-                            const SizedBox(width: 20),
-                            SizedBox(width: 280, child: salesModeControl),
-                          ],
-                        ),
-                      if (queueSnapshot.hasError) ...[
-                        const Divider(height: 24),
-                        Text(
-                          'Antrean gagal dibaca: ${queueSnapshot.error}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ] else if (count > 0) ...[
-                        const Divider(height: 24),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (constraints.maxWidth < 540) ...[
+                          connectionInfo,
+                          const SizedBox(height: 12),
+                          salesModeControl,
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: connectionInfo),
+                              const SizedBox(width: 20),
+                              SizedBox(width: 280, child: salesModeControl),
+                            ],
+                          ),
+                        if (showQueueInfo) ...[
+                          if (queueSnapshot.hasError) ...[
+                            const Divider(height: 24),
                             Text(
-                              '$count transaksi menunggu sinkronisasi.',
+                              'Antrean gagal dibaca: ${queueSnapshot.error}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
-                            TextButton(
-                              onPressed: onOpenQueue,
-                              child: const Text('Sinkronkan'),
+                          ] else if (count > 0) ...[
+                            const Divider(height: 24),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  '$count transaksi menunggu sinkronisasi.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                TextButton(
+                                  onPressed: onOpenQueue,
+                                  child: const Text('Sinkronkan'),
+                                ),
+                              ],
+                            ),
+                          ] else if (status == OfflineNetworkStatus.online) ...[
+                            const Divider(height: 24),
+                            Text(
+                              'Antrean dapat disinkronkan setelah PIN dipastikan.',
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
-                        ),
-                      ] else if (status == OfflineNetworkStatus.online) ...[
-                        const Divider(height: 24),
-                        Text(
-                          'Antrean dapat disinkronkan setelah PIN dipastikan.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
+                        ],
                       ],
-                    ],
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
+            if (!showStatusAndMode &&
+                showQueueInfo &&
+                (queueSnapshot.hasError ||
+                    count > 0 ||
+                    autoCloseSettingsError != null))
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: queueSnapshot.hasError
+                    ? Text(
+                        'Antrean gagal dibaca: ${queueSnapshot.error}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      )
+                    : Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            '$count transaksi menunggu sinkronisasi.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          TextButton(
+                            onPressed: onOpenQueue,
+                            child: const Text('Sinkronkan'),
+                          ),
+                        ],
+                      ),
+              ),
             if (!queueSnapshot.hasError) ?buildAutoCloseWarning(context, count),
             if (count > 0 && autoCloseSettingsError != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Text(
                   'Pengaturan auto-close belum dapat dipastikan: '
-                  '$autoCloseSettingsError',
+                  '${userFacingErrorMessage(autoCloseSettingsError!)}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -276,4 +320,52 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
       Text(description, style: Theme.of(context).textTheme.bodySmall),
     ],
   );
+}
+
+class OfflineSalesStatusPanel extends StatelessWidget {
+  const OfflineSalesStatusPanel({
+    super.key,
+    required this.networkStatusController,
+    required this.salesModeController,
+    this.queueCount,
+    this.onOpenQueue,
+  });
+
+  final OfflineNetworkStatusController? networkStatusController;
+  final OfflineSalesModeController salesModeController;
+  final Future<int>? queueCount;
+  final VoidCallback? onOpenQueue;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = networkStatusController;
+    final showQueueInfo = queueCount != null && onOpenQueue != null;
+    if (controller == null) {
+      return CatalogOfflineStatusBanner(
+        status: OfflineNetworkStatus.checking,
+        salesModeController: salesModeController,
+        queueCount: queueCount ?? Future<int>.value(0),
+        autoCloseSettingsError: null,
+        onOpenQueue: onOpenQueue ?? _ignoreQueueAction,
+        buildAutoCloseWarning: (_, _) => null,
+        showQueueInfo: showQueueInfo,
+      );
+    }
+
+    return StreamBuilder<OfflineNetworkStatus>(
+      stream: controller.statusChanges,
+      initialData: controller.status,
+      builder: (context, snapshot) => CatalogOfflineStatusBanner(
+        status: snapshot.data ?? controller.status,
+        salesModeController: salesModeController,
+        queueCount: queueCount ?? Future<int>.value(0),
+        autoCloseSettingsError: null,
+        onOpenQueue: onOpenQueue ?? _ignoreQueueAction,
+        buildAutoCloseWarning: (_, _) => null,
+        showQueueInfo: showQueueInfo,
+      ),
+    );
+  }
+
+  static void _ignoreQueueAction() {}
 }

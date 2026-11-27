@@ -1,87 +1,20 @@
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
+import 'package:kawula_pos/features/members/domain/entities/member.dart';
 // Project imports:
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/products/domain/entities/catalog_product.dart';
-
-class CartState {
-  const CartState(this.items);
-
-  final List<CartItem> items;
-
-  int quantityForProduct(String productId) => items
-      .where((item) => item.product.id == productId)
-      .fold(0, (total, item) => total + item.quantity);
-
-  CartStockIssue? validateProductQuantity(
-    CatalogProduct product, {
-    required int quantity,
-    String? excludingSelectionKey,
-  }) {
-    final currentQuantity = items
-        .where(
-          (item) =>
-              item.product.id == product.id &&
-              item.selectionKey != excludingSelectionKey,
-        )
-        .fold(0, (total, item) => total + item.quantity);
-
-    switch (product.stockStatus) {
-      case ProductStockStatus.available:
-        if (currentQuantity + quantity > product.stock!) {
-          return CartStockIssue(
-            productName: product.name,
-            message:
-                'Stok ${product.name} tidak mencukupi. '
-                'Tersedia ${product.stock} unit, '
-                'di keranjang $currentQuantity unit.',
-          );
-        }
-        break;
-      case ProductStockStatus.outOfStock:
-        return CartStockIssue(
-          productName: product.name,
-          message: 'Stok ${product.name} habis.',
-        );
-      case ProductStockStatus.unavailable:
-        return CartStockIssue(
-          productName: product.name,
-          message: 'Stok ${product.name} tidak tersedia.',
-        );
-    }
-    return null;
-  }
-
-  List<CartStockIssue> get stockIssues {
-    final productItems = <String, CartItem>{};
-    for (final item in items) {
-      productItems.putIfAbsent(item.product.id, () => item);
-    }
-    return [
-      for (final item in productItems.values)
-        ?validateProductQuantity(item.product, quantity: 0),
-    ];
-  }
-
-  int get totalQuantity =>
-      items.fold(0, (total, item) => total + item.quantity);
-
-  num get estimatedSubtotal =>
-      items.fold(0, (total, item) => total + item.unitPrice * item.quantity);
-
-  bool get isEmpty => items.isEmpty;
-}
-
-class CartStockIssue {
-  const CartStockIssue({required this.productName, required this.message});
-
-  final String productName;
-  final String message;
-}
+import 'package:kawula_pos/features/products/presentation/bloc/cart_state.dart';
 
 class CartCubit extends Cubit<CartState> {
-  CartCubit() : super(const CartState([]));
+  CartCubit({String? defaultOutletId, String defaultOutletName = ''})
+    : super(
+        CartState(
+          [],
+          defaultOutletId: defaultOutletId,
+          defaultOutletName: defaultOutletName,
+        ),
+      );
 
   String? addProduct(
     CatalogProduct product, {
@@ -119,7 +52,7 @@ class CartCubit extends Cubit<CartState> {
         notes: item.notes,
       );
     }
-    emit(CartState(List.unmodifiable(items)));
+    emit(state.copyWith(items: List.unmodifiable(items)));
     return null;
   }
 
@@ -133,8 +66,8 @@ class CartCubit extends Cubit<CartState> {
 
   void remove(String selectionKey) {
     emit(
-      CartState(
-        List.unmodifiable(
+      state.copyWith(
+        items: List.unmodifiable(
           state.items.where((item) => item.selectionKey != selectionKey),
         ),
       ),
@@ -152,10 +85,63 @@ class CartCubit extends Cubit<CartState> {
       selectedVariants: item.selectedVariants,
       notes: notes,
     );
-    emit(CartState(List.unmodifiable(items)));
+    emit(state.copyWith(items: List.unmodifiable(items)));
   }
 
-  void clear() => emit(const CartState([]));
+  void updateReceiptNotes(String notes) {
+    if (notes == state.receiptNotes) return;
+    emit(state.copyWith(receiptNotes: notes));
+  }
+
+  void updateTableNumber(String tableNumber) {
+    if (tableNumber == state.tableNumber) return;
+    emit(state.copyWith(tableNumber: tableNumber));
+  }
+
+  void selectOutlet(String outletId, {String outletName = ''}) {
+    if (outletId == state.selectedOutletId &&
+        outletName == state.selectedOutletName) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        selectedOutletId: outletId,
+        selectedOutletName: outletName,
+      ),
+    );
+  }
+
+  void resetOutletToShift() {
+    final defaultOutletId = state.defaultOutletId;
+    if (defaultOutletId != null) {
+      selectOutlet(defaultOutletId, outletName: state.defaultOutletName);
+    }
+  }
+
+  void selectMember(Member? member) {
+    if (member == state.selectedMember) return;
+    emit(
+      state.copyWith(
+        selectedMember: member,
+        clearSelectedMember: member == null,
+      ),
+    );
+  }
+
+  void setServiceChargeEnabled(bool enabled) {
+    if (enabled == state.useServiceCharge) return;
+    emit(state.copyWith(useServiceCharge: enabled));
+  }
+
+  void clear() => emit(
+    CartState(
+      [],
+      defaultOutletId: state.defaultOutletId,
+      defaultOutletName: state.defaultOutletName,
+      selectedOutletId: state.defaultOutletId,
+      selectedOutletName: state.defaultOutletName,
+    ),
+  );
 
   void updateStockFromProducts(Iterable<CatalogProduct> products) {
     final refreshedProducts = {
@@ -193,7 +179,9 @@ class CartCubit extends Cubit<CartState> {
         })
         .toList(growable: false);
 
-    if (changed) emit(CartState(List.unmodifiable(items)));
+    if (changed) {
+      emit(state.copyWith(items: List.unmodifiable(items)));
+    }
   }
 
   String? _updateQuantity(String selectionKey, int change) {
@@ -221,7 +209,7 @@ class CartCubit extends Cubit<CartState> {
         notes: item.notes,
       );
     }
-    emit(CartState(List.unmodifiable(items)));
+    emit(state.copyWith(items: List.unmodifiable(items)));
     return null;
   }
 }

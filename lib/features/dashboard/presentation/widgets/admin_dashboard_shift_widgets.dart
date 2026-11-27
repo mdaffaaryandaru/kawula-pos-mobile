@@ -12,6 +12,7 @@ import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_cubit.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_state.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/shift_action_dialog.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class ShiftStatusBanner extends StatelessWidget {
@@ -61,7 +62,7 @@ class ShiftStatusBanner extends StatelessWidget {
                     ),
                     if (state.errorMessage != null)
                       Text(
-                        'Pembaruan status gagal: ${state.errorMessage}',
+                        userFacingErrorMessage(state.errorMessage!),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
@@ -127,7 +128,7 @@ class ShiftStatusBanner extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Status shift belum tersedia: ${state.message}',
+                  userFacingErrorMessage(state.message),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -180,7 +181,7 @@ class _ActiveShiftBanner extends StatelessWidget {
           ),
           if (errorMessage != null)
             Text(
-              'Pembaruan status gagal: $errorMessage',
+              userFacingErrorMessage(errorMessage!),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           OutlinedButton(

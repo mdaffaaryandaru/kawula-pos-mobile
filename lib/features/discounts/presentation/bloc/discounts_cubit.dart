@@ -4,27 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 // Project imports:
 import 'package:kawula_pos/features/discounts/domain/entities/discount_definition.dart';
 import 'package:kawula_pos/features/discounts/domain/repositories/discounts_repository.dart';
-
-sealed class DiscountsState {
-  const DiscountsState();
-}
-
-final class DiscountsLoading extends DiscountsState {
-  const DiscountsLoading();
-}
-
-final class DiscountsLoaded extends DiscountsState {
-  const DiscountsLoaded({required this.discounts, this.errorMessage});
-
-  final List<DiscountDefinition> discounts;
-  final String? errorMessage;
-}
-
-final class DiscountsFailure extends DiscountsState {
-  const DiscountsFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/discounts/presentation/bloc/discounts_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class DiscountsCubit extends Cubit<DiscountsState> {
   DiscountsCubit(this._repository) : super(const DiscountsLoading());
@@ -91,5 +72,5 @@ class DiscountsCubit extends Cubit<DiscountsState> {
   }
 
   String _messageFor(Object error) =>
-      error is FormatException ? error.message : error.toString();
+      userFacingErrorMessage(error);
 }

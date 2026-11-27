@@ -1,19 +1,19 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/admin_shift_detail.dart';
 import 'package:kawula_pos/features/shifts/domain/repositories/admin_shifts_repository.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/admin_shifts_cubit.dart';
+import 'package:kawula_pos/features/shifts/presentation/bloc/admin_shifts_state.dart';
+import 'package:kawula_pos/features/shifts/presentation/utils/admin_shift_formatters.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/admin_shift_detail_widgets.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/admin_shift_force_close_dialog.dart';
-import 'package:kawula_pos/features/shifts/presentation/utils/admin_shift_formatters.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/admin_shift_history_controls.dart';
 import 'package:kawula_pos/features/shifts/presentation/widgets/admin_shift_history_views.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class AdminShiftsPage extends StatefulWidget {
@@ -273,7 +273,7 @@ class _AdminShiftDetailPageState extends State<AdminShiftDetailPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Detail shift gagal dimuat: ${snapshot.error}',
+                      userFacingErrorMessage(snapshot.error!),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
@@ -359,7 +359,7 @@ Future<bool> forceCloseAdminShift(
   } catch (error) {
     if (!context.mounted) return false;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Force close gagal: $error')));
+        .showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
     return false;
   }
 }

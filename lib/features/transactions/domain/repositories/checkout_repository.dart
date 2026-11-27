@@ -46,5 +46,6 @@ abstract interface class CheckoutRepository {
     required bool openBill,
     String? memberId,
     String? tableNumber,
+    String? notes,
   });
 }

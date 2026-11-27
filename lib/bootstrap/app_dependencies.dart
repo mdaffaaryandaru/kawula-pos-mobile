@@ -1,18 +1,18 @@
 // Package imports:
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-
+import 'package:kawula_pos/bootstrap/offline_sales_repository_factory_impl.dart';
 // Project imports:
 import 'package:kawula_pos/config/api_config.dart';
 import 'package:kawula_pos/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:kawula_pos/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:kawula_pos/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:kawula_pos/features/auth/domain/repositories/auth_repository.dart';
-import 'package:kawula_pos/features/dashboard/application/admin_dependencies.dart';
 import 'package:kawula_pos/features/balances/data/datasources/balances_remote_data_source.dart';
 import 'package:kawula_pos/features/balances/data/repositories/balances_repository_impl.dart';
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
 import 'package:kawula_pos/features/categories/data/datasources/categories_remote_data_source.dart';
 import 'package:kawula_pos/features/categories/data/repositories/categories_repository_impl.dart';
+import 'package:kawula_pos/features/dashboard/application/admin_dependencies.dart';
 import 'package:kawula_pos/features/discounts/data/datasources/discounts_remote_data_source.dart';
 import 'package:kawula_pos/features/discounts/data/repositories/discounts_repository_impl.dart';
 import 'package:kawula_pos/features/inventories/data/datasources/inventory_remote_data_source.dart';
@@ -21,8 +21,16 @@ import 'package:kawula_pos/features/members/data/datasources/members_remote_data
 import 'package:kawula_pos/features/members/data/repositories/members_repository_impl.dart';
 import 'package:kawula_pos/features/membership_programs/data/datasources/membership_programs_remote_data_source.dart';
 import 'package:kawula_pos/features/membership_programs/data/repositories/membership_programs_repository_impl.dart';
+import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
+import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
+import 'package:kawula_pos/features/offline/data/database/app_database.dart';
+import 'package:kawula_pos/features/offline/data/repositories/offline_transaction_queue_repository_impl.dart';
+import 'package:kawula_pos/features/offline/data/services/admin_offline_resolution_service.dart';
+import 'package:kawula_pos/features/offline/data/services/offline_transaction_sync_service.dart';
+import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
 import 'package:kawula_pos/features/outlets/data/datasources/outlets_remote_data_source.dart';
 import 'package:kawula_pos/features/outlets/data/repositories/outlets_repository_impl.dart';
 import 'package:kawula_pos/features/payment_method/data/datasources/payment_methods_remote_data_source.dart';
@@ -45,24 +53,15 @@ import 'package:kawula_pos/features/tables/data/datasources/tables_remote_data_s
 import 'package:kawula_pos/features/tables/data/repositories/tables_repository_impl.dart';
 import 'package:kawula_pos/features/transactions/data/datasources/checkout_remote_data_source.dart';
 import 'package:kawula_pos/features/transactions/data/repositories/checkout_repository_impl.dart';
-import 'package:kawula_pos/features/offline/data/repositories/offline_transaction_queue_repository_impl.dart';
-import 'package:kawula_pos/bootstrap/offline_sales_repository_factory_impl.dart';
-import 'package:kawula_pos/features/offline/data/services/admin_offline_resolution_service.dart';
-import 'package:kawula_pos/features/offline/data/services/offline_transaction_sync_service.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
-import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
 import 'package:kawula_pos/features/users/data/datasources/users_remote_data_source.dart';
 import 'package:kawula_pos/features/users/data/repositories/user_management_repository_impl.dart';
 import 'package:kawula_pos/features/variant_groups/data/datasources/variant_groups_remote_data_source.dart';
 import 'package:kawula_pos/features/variant_groups/data/repositories/variant_groups_repository_impl.dart';
 import 'package:kawula_pos/framework/core/network/auth_session_expiry_handler.dart';
-import 'package:kawula_pos/framework/core/network/session_aware_http_client.dart';
 import 'package:kawula_pos/framework/core/network/http_client_factory.dart';
+import 'package:kawula_pos/framework/core/network/session_aware_http_client.dart';
 import 'package:kawula_pos/framework/core/network/timeout_http_client.dart';
-import 'package:kawula_pos/features/offline/data/database/app_database.dart';
-import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
 
 class AppDependencies {
   const AppDependencies({

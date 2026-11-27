@@ -8,6 +8,7 @@ import 'package:kawula_pos/features/variant_groups/domain/entities/variant_group
 import 'package:kawula_pos/features/variant_groups/domain/repositories/variant_groups_repository.dart';
 import 'package:kawula_pos/features/variant_groups/presentation/widgets/variant_group_dialog.dart';
 import 'package:kawula_pos/features/variant_groups/presentation/widgets/variant_groups_list_widgets.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';
 import 'package:kawula_pos/framework/widgets/master_data_header.dart';
 
@@ -68,7 +69,7 @@ class _VariantGroupsManagementPageState
           if (snapshot.hasError) {
             return MasterDataErrorState(
               title: 'Data grup varian belum dapat dimuat.',
-              message: snapshot.error.toString(),
+              message: userFacingErrorMessage(snapshot.error!),
               onRetry: _reload,
             );
           }
@@ -129,7 +130,7 @@ class _VariantGroupsManagementPageState
       references = await widget.repository.getVariantRecipeReferences();
     } catch (error) {
       if (!mounted) return;
-      _showMessage('Referensi resep tidak dapat dimuat: $error');
+      _showMessage(userFacingErrorMessage(error));
       return;
     }
     if (!mounted) return;
@@ -156,7 +157,7 @@ class _VariantGroupsManagementPageState
       );
     } catch (error) {
       if (!mounted) return;
-      _showMessage('Grup varian gagal disimpan: $error');
+      _showMessage(userFacingErrorMessage(error));
     }
   }
 
@@ -166,7 +167,7 @@ class _VariantGroupsManagementPageState
       products = await widget.productsRepository.getProducts();
     } catch (error) {
       if (!mounted) return;
-      _showMessage('Produk tidak dapat diperiksa sebelum penghapusan: $error');
+      _showMessage(userFacingErrorMessage(error));
       return;
     }
     if (!mounted) return;
@@ -207,7 +208,7 @@ class _VariantGroupsManagementPageState
       _showMessage('Grup varian berhasil dihapus.');
     } catch (error) {
       if (!mounted) return;
-      _showMessage('Grup varian gagal dihapus: $error');
+      _showMessage(userFacingErrorMessage(error));
     }
   }
 

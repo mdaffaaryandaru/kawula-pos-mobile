@@ -2,29 +2,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/inventories/domain/entities/inventory_item.dart';
 import 'package:kawula_pos/features/inventories/domain/repositories/inventory_repository.dart';
-
-sealed class InventoriesState {
-  const InventoriesState();
-}
-
-final class InventoriesLoading extends InventoriesState {
-  const InventoriesLoading();
-}
-
-final class InventoriesLoaded extends InventoriesState {
-  const InventoriesLoaded(this.items, {this.errorMessage});
-
-  final List<InventoryItem> items;
-  final String? errorMessage;
-}
-
-final class InventoriesFailure extends InventoriesState {
-  const InventoriesFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/inventories/presentation/bloc/inventories_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class InventoriesCubit extends Cubit<InventoriesState> {
   InventoriesCubit(this._repository) : super(const InventoriesLoading());
@@ -116,5 +96,5 @@ class InventoriesCubit extends Cubit<InventoriesState> {
   }
 
   String _messageFor(Object error) =>
-      error is FormatException ? error.message : error.toString();
+      userFacingErrorMessage(error);
 }

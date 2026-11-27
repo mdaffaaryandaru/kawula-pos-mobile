@@ -2,36 +2,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:kawula_pos/features/table_areas/domain/entities/table_area.dart';
 import 'package:kawula_pos/features/table_areas/domain/repositories/table_areas_repository.dart';
-import 'package:kawula_pos/features/tables/domain/entities/managed_table.dart';
 import 'package:kawula_pos/features/tables/domain/repositories/tables_repository.dart';
-
-sealed class TablesState {
-  const TablesState();
-}
-
-final class TablesLoading extends TablesState {
-  const TablesLoading();
-}
-
-final class TablesLoaded extends TablesState {
-  const TablesLoaded({
-    required this.tables,
-    required this.areas,
-    this.errorMessage,
-  });
-
-  final List<ManagedTable> tables;
-  final List<TableArea> areas;
-  final String? errorMessage;
-}
-
-final class TablesFailure extends TablesState {
-  const TablesFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/tables/presentation/bloc/tables_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class TablesCubit extends Cubit<TablesState> {
   TablesCubit(this._repository, this._areasRepository)
@@ -103,7 +77,6 @@ class TablesCubit extends Cubit<TablesState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

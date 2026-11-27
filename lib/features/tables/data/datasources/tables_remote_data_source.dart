@@ -2,28 +2,26 @@
 import 'dart:convert';
 
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/tables/data/models/managed_table_model.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class TablesRemoteDataSource {
-  const TablesRemoteDataSource(this._client, this._baseUrl, this._readToken);
-
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
+class TablesRemoteDataSource extends BaseRemoteDataSource {
+  const TablesRemoteDataSource(
+    super.client,
+    super.baseUrl,
+    super.readToken,
+  );
 
   Future<List<ManagedTableModel>> getTables() async {
-    final response = await _client.get(
-      _uri('tables'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('tables'),
+      headers: await authorizedHeaders(),
     );
-    final body = _decodeResponse(response);
+    final body = decodeResponse(response);
     if (body is! List) {
       throw const ApiException('Respons daftar meja tidak valid.');
     }
@@ -52,12 +50,12 @@ class TablesRemoteDataSource {
       'status': status,
       'is_active': isActive,
     };
-    final uri = _uri(tableId == null ? 'tables' : 'tables/$tableId');
-    final headers = await _authorizedJsonHeaders();
+    final uri = apiUri(tableId == null ? 'tables' : 'tables/$tableId');
+    final headers = await authorizedHeaders(includeContentType: true);
     final response = tableId == null
-        ? await _client.post(uri, headers: headers, body: jsonEncode(payload))
-        : await _client.patch(uri, headers: headers, body: jsonEncode(payload));
-    final body = _decodeResponse(response);
+        ? await client.post(uri, headers: headers, body: jsonEncode(payload))
+        : await client.patch(uri, headers: headers, body: jsonEncode(payload));
+    final body = decodeResponse(response);
     if (body is! Map<String, dynamic>) {
       throw const ApiException('Respons server meja tidak valid.');
     }
@@ -65,25 +63,10 @@ class TablesRemoteDataSource {
   }
 
   Future<void> deleteTable(String tableId) async {
-    final response = await _client.delete(
-      _uri('tables/$tableId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.delete(
+      apiUri('tables/$tableId'),
+      headers: await authorizedHeaders(),
     );
-    _decodeResponse(response);
+    decodeResponse(response);
   }
-
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Future<Map<String, String>> _authorizedJsonHeaders() async => {
-    ...await _authorizedHeaders(),
-    'Content-Type': 'application/json',
-  };
-
-  Object? _decodeResponse(http.Response response) =>
-      decodeApiResponse(response);
 }

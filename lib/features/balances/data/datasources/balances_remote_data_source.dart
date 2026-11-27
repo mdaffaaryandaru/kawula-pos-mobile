@@ -2,25 +2,26 @@
 import 'dart:convert';
 
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/balances/data/models/balance_models.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class BalancesRemoteDataSource {
-  const BalancesRemoteDataSource(this._client, this._baseUrl, this._readToken);
-
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
+class BalancesRemoteDataSource extends BaseRemoteDataSource {
+  const BalancesRemoteDataSource(
+    super.client,
+    super.baseUrl,
+    super.readToken,
+  );
 
   Future<List<BalanceAccountModel>> getBalances() async {
-    final body = _decodeResponse(
-      await _client.get(_uri('balances'), headers: await _authorizedHeaders()),
+    final body = decodeResponse(
+      await client.get(apiUri('balances'), headers: await authorizedHeaders()),
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
     );
     if (body is! List) {
       throw const ApiException('Respons daftar saldo tidak valid.');
@@ -36,11 +37,14 @@ class BalancesRemoteDataSource {
   }
 
   Future<List<BalanceHistoryEntryModel>> getHistory() async {
-    final body = _decodeResponse(
-      await _client.get(
-        _uri('balances/history'),
-        headers: await _authorizedHeaders(),
+    final body = decodeResponse(
+      await client.get(
+        apiUri('balances/history'),
+        headers: await authorizedHeaders(),
       ),
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
     );
     if (body is! List) {
       throw const ApiException('Respons riwayat saldo tidak valid.');
@@ -62,16 +66,19 @@ class BalancesRemoteDataSource {
     required num amount,
     required String notes,
   }) async {
-    _decodeResponse(
-      await _client.post(
-        _uri('balances/expense'),
-        headers: await _authorizedJsonHeaders(),
+    decodeResponse(
+      await client.post(
+        apiUri('balances/expense'),
+        headers: await authorizedHeaders(includeContentType: true),
         body: jsonEncode({
           'payment_method': paymentMethod,
           'amount': amount,
           'notes': notes.trim(),
         }),
       ),
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
     );
   }
 
@@ -80,34 +87,16 @@ class BalancesRemoteDataSource {
     required num actualBalance,
     required String notes,
   }) async {
-    _decodeResponse(
-      await _client.post(
-        _uri('balances/adjust'),
-        headers: await _authorizedJsonHeaders(),
+    decodeResponse(
+      await client.post(
+        apiUri('balances/adjust'),
+        headers: await authorizedHeaders(includeContentType: true),
         body: jsonEncode({
           'payment_method': paymentMethod,
           'actual_balance': actualBalance,
           'notes': notes.trim(),
         }),
       ),
-    );
-  }
-
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Future<Map<String, String>> _authorizedJsonHeaders() async => {
-    ...await _authorizedHeaders(),
-    'Content-Type': 'application/json',
-  };
-
-  Object? _decodeResponse(http.Response response) {
-    return decodeApiResponse(
-      response,
       allowEmptySuccess: false,
       allowErrorMessageLists: true,
       emptyErrorMessageUsesFallback: true,

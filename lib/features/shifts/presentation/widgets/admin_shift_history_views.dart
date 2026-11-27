@@ -1,10 +1,9 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
-import 'package:kawula_pos/framework/widgets/responsive_data_table.dart';
 import 'package:kawula_pos/features/shifts/presentation/utils/admin_shift_formatters.dart';
+import 'package:kawula_pos/framework/widgets/responsive_data_table.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class ShiftHistoryEmpty extends StatelessWidget {

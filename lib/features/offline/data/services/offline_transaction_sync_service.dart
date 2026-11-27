@@ -2,17 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
+import 'package:kawula_pos/features/offline/data/database/app_database.dart';
+import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
+import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_sync_summary.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/products/domain/entities/catalog_product.dart';
 import 'package:kawula_pos/features/shifts/domain/repositories/shifts_repository.dart';
-import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_sync_summary.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/features/offline/data/database/app_database.dart';
-import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
-import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 
 export 'package:kawula_pos/features/offline/domain/entities/offline_transaction_sync_summary.dart';
 
@@ -47,7 +47,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
     required String role,
     required String pin,
   }) async {
-    if (!canUseOfflineSales(role)) {
+    if (!canUseOfflineSales(UserRole.fromApiValue(role))) {
       throw StateError('Role tidak diizinkan melakukan Offline Sales.');
     }
     if (ownerUserId.trim().isEmpty) {
@@ -315,6 +315,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
         openBill: openBill,
         memberId: _asString(payload['member_id']),
         tableNumber: _asString(payload['table_number']),
+        notes: _asString(payload['notes']),
       );
 
       final remoteId = result.id.trim();

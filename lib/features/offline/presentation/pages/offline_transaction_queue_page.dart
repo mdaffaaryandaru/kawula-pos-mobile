@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
 import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_queue_widgets.dart';
-import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class OfflineTransactionQueuePage extends StatefulWidget {
   const OfflineTransactionQueuePage({
@@ -93,7 +93,11 @@ class _OfflineTransactionQueuePageState
         pin: pin,
       );
       if (!mounted) return;
-      final reason = summary.stopReason ?? 'Proses selesai.';
+      final reason = userFacingErrorMessage(
+        summary.stopReason == null
+            ? 'Proses selesai.'
+            : userFacingErrorMessage(summary.stopReason!),
+      );
       final resultCounts =
           '${summary.successCount} berhasil, '
           '${summary.failedCount} gagal pada proses ini, '
@@ -115,7 +119,9 @@ class _OfflineTransactionQueuePageState
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Pengiriman data gagal: $error')));
+      ).showSnackBar(
+        SnackBar(content: Text(userFacingErrorMessage(error))),
+      );
     } finally {
       if (mounted) {
         setState(() => _isSyncFlowActive = false);
@@ -139,7 +145,7 @@ class _OfflineTransactionQueuePageState
 
   @override
   Widget build(BuildContext context) {
-    if (!canUseOfflineSales(widget.user.role)) {
+    if (!canUseOfflineSales(widget.user.userRole)) {
       return Scaffold(
         appBar: AppBar(title: const Text('Antrean Offline')),
         body: const Center(
@@ -186,7 +192,9 @@ class _OfflineTransactionQueuePageState
           body: snapshot.connectionState == ConnectionState.waiting
               ? const Center(child: CircularProgressIndicator())
               : snapshot.hasError
-              ? Center(child: Text('Gagal memuat antrean: ${snapshot.error}'))
+              ? Center(
+                  child: Text(userFacingErrorMessage(snapshot.error!)),
+                )
               : Column(
                   children: [
                     OfflineQueueSummary(

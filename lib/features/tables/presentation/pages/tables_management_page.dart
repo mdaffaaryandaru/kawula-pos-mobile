@@ -10,6 +10,7 @@ import 'package:kawula_pos/features/table_areas/domain/repositories/table_areas_
 import 'package:kawula_pos/features/tables/domain/entities/managed_table.dart';
 import 'package:kawula_pos/features/tables/domain/repositories/tables_repository.dart';
 import 'package:kawula_pos/features/tables/presentation/bloc/tables_cubit.dart';
+import 'package:kawula_pos/features/tables/presentation/bloc/tables_state.dart';
 import 'package:kawula_pos/features/tables/presentation/widgets/table_dialog.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';
 import 'package:kawula_pos/framework/widgets/master_data_header.dart';

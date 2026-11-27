@@ -1,7 +1,6 @@
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/categories/domain/entities/managed_category.dart';
 import 'package:kawula_pos/features/inventories/domain/entities/inventory_item.dart';
@@ -9,39 +8,9 @@ import 'package:kawula_pos/features/product_units/domain/entities/product_unit.d
 import 'package:kawula_pos/features/products/domain/entities/catalog_product.dart';
 import 'package:kawula_pos/features/products/domain/entities/product_management.dart';
 import 'package:kawula_pos/features/products/domain/repositories/product_management_repository.dart';
+import 'package:kawula_pos/features/products/presentation/bloc/product_management_state.dart';
 import 'package:kawula_pos/features/shared/domain/value_objects/image_upload_input.dart';
-
-sealed class ProductManagementState {
-  const ProductManagementState();
-}
-
-final class ProductManagementLoading extends ProductManagementState {
-  const ProductManagementLoading();
-}
-
-final class ProductManagementLoaded extends ProductManagementState {
-  const ProductManagementLoaded({
-    required this.products,
-    required this.categories,
-    required this.variantGroups,
-    required this.inventories,
-    required this.productUnits,
-    this.errorMessage,
-  });
-
-  final List<ManagedProduct> products;
-  final List<ManagedCategory> categories;
-  final List<ManagedVariantGroup> variantGroups;
-  final List<InventoryItem> inventories;
-  final List<ProductUnit> productUnits;
-  final String? errorMessage;
-}
-
-final class ProductManagementFailure extends ProductManagementState {
-  const ProductManagementFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class ProductManagementCubit extends Cubit<ProductManagementState> {
   ProductManagementCubit(this._repository)
@@ -215,7 +184,6 @@ class ProductManagementCubit extends Cubit<ProductManagementState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

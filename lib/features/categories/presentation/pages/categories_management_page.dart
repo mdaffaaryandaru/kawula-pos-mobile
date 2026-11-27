@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/categories/domain/entities/managed_category.dart';
 import 'package:kawula_pos/features/categories/domain/repositories/categories_repository.dart';
 import 'package:kawula_pos/features/categories/presentation/bloc/categories_cubit.dart';
+import 'package:kawula_pos/features/categories/presentation/bloc/categories_state.dart';
 import 'package:kawula_pos/features/categories/presentation/widgets/category_dialog.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';
 import 'package:kawula_pos/framework/widgets/master_data_header.dart';

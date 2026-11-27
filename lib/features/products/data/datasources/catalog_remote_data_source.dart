@@ -1,26 +1,29 @@
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/products/data/models/catalog_models.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class CatalogRemoteDataSource {
-  CatalogRemoteDataSource(this._client, this._baseUrl, this._readToken);
-
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
+class CatalogRemoteDataSource extends BaseRemoteDataSource {
+  CatalogRemoteDataSource(
+    super.client,
+    super.baseUrl,
+    super.readToken,
+  );
 
   Future<List<CatalogProductModel>> getProducts() async {
-    final response = await _client.get(
-      _uri('products'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('products'),
+      headers: await authorizedHeaders(),
     );
-    final body = _decodeResponse(response);
+    final body = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (body is! List) {
       throw const ApiException('Respons daftar produk tidak valid.');
     }
@@ -36,11 +39,16 @@ class CatalogRemoteDataSource {
   }
 
   Future<List<CatalogCategoryModel>> getCategories() async {
-    final response = await _client.get(
-      _uri('categories'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('categories'),
+      headers: await authorizedHeaders(),
     );
-    final body = _decodeResponse(response);
+    final body = decodeResponse(
+      response,
+      allowEmptySuccess: false,
+      allowErrorMessageLists: true,
+      emptyErrorMessageUsesFallback: true,
+    );
     if (body is! List) {
       throw const ApiException('Respons daftar kategori tidak valid.');
     }
@@ -55,19 +63,4 @@ class CatalogRemoteDataSource {
     return categories;
   }
 
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Object? _decodeResponse(http.Response response) {
-    return decodeApiResponse(
-      response,
-      allowEmptySuccess: false,
-      allowErrorMessageLists: true,
-      emptyErrorMessageUsesFallback: true,
-    );
-  }
 }

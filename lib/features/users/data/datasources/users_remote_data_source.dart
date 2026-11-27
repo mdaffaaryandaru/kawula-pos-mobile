@@ -2,28 +2,27 @@
 import 'dart:convert';
 
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/auth/data/models/auth_user_model.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class UsersRemoteDataSource {
-  UsersRemoteDataSource(this._client, this._baseUrl, this._readToken);
-
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
+class UsersRemoteDataSource extends BaseRemoteDataSource {
+  UsersRemoteDataSource(
+    super.client,
+    super.baseUrl,
+    super.readToken,
+  );
 
   Future<List<AuthUserModel>> getUsers() async {
-    final response = await _client.get(
-      _uri('users'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('users'),
+      headers: await authorizedHeaders(includeContentType: true),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response, allowEmptySuccess: false,
+      allowErrorMessageLists: true, emptyErrorMessageUsesFallback: true);
     if (decoded is! List) {
       throw const ApiException('Respons daftar pengguna tidak valid.');
     }
@@ -41,12 +40,13 @@ class UsersRemoteDataSource {
     required String userId,
     required String pin,
   }) async {
-    final response = await _client.patch(
-      _uri('users/$userId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.patch(
+      apiUri('users/$userId'),
+      headers: await authorizedHeaders(includeContentType: true),
       body: jsonEncode({'pin': pin}),
     );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response, allowEmptySuccess: false,
+      allowErrorMessageLists: true, emptyErrorMessageUsesFallback: true);
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons pengguna tidak valid.');
     }
@@ -69,17 +69,18 @@ class UsersRemoteDataSource {
       if (pin.isNotEmpty) 'pin': pin,
     };
     final response = userId == null
-        ? await _client.post(
-            _uri('users'),
-            headers: await _authorizedHeaders(),
+        ? await client.post(
+            apiUri('users'),
+            headers: await authorizedHeaders(includeContentType: true),
             body: jsonEncode(payload),
           )
-        : await _client.patch(
-            _uri('users/$userId'),
-            headers: await _authorizedHeaders(),
+        : await client.patch(
+            apiUri('users/$userId'),
+            headers: await authorizedHeaders(includeContentType: true),
             body: jsonEncode(payload),
           );
-    final decoded = _decodeResponse(response);
+    final decoded = decodeResponse(response, allowEmptySuccess: false,
+      allowErrorMessageLists: true, emptyErrorMessageUsesFallback: true);
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException('Respons pengguna tidak valid.');
     }
@@ -87,30 +88,11 @@ class UsersRemoteDataSource {
   }
 
   Future<void> deleteUser(String userId) async {
-    final response = await _client.delete(
-      _uri('users/$userId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.delete(
+      apiUri('users/$userId'),
+      headers: await authorizedHeaders(includeContentType: true),
     );
-    _decodeResponse(response);
-  }
-
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {
-      ...buildAuthorizationHeaders(token),
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-  }
-
-  Object? _decodeResponse(http.Response response) {
-    return decodeApiResponse(
-      response,
-      allowEmptySuccess: false,
-      allowErrorMessageLists: true,
-      emptyErrorMessageUsesFallback: true,
-    );
+    decodeResponse(response, allowEmptySuccess: false,
+      allowErrorMessageLists: true, emptyErrorMessageUsesFallback: true);
   }
 }

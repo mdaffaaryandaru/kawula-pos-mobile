@@ -1,25 +1,25 @@
-import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
 import 'package:kawula_pos/features/members/domain/entities/member.dart';
 import 'package:kawula_pos/features/members/domain/entities/member_reward_claim.dart';
+import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
+import 'package:kawula_pos/features/offline/data/database/app_database.dart';
+import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
+import 'package:kawula_pos/features/offline/data/repositories/offline_transaction_queue_repository_impl.dart';
+import 'package:kawula_pos/features/offline/data/services/offline_transaction_sync_service.dart';
+import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
+import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_queue_widgets.dart';
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/admin_shift_detail.dart';
 import 'package:kawula_pos/features/shifts/domain/repositories/shifts_repository.dart';
-import 'package:kawula_pos/features/offline/data/services/offline_transaction_sync_service.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/data/repositories/offline_transaction_queue_repository_impl.dart';
-import 'package:kawula_pos/features/offline/domain/entities/offline_transaction_queue_item.dart';
-import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
-import 'package:kawula_pos/features/offline/presentation/widgets/offline_transaction_queue_widgets.dart';
-import 'package:kawula_pos/features/offline/data/cache/offline_master_data_cache.dart';
-import 'package:kawula_pos/features/offline/data/database/app_database.dart';
-import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
 
 void main() {
   late AppDatabase database;
@@ -658,6 +658,7 @@ class _FakeCheckoutRepository implements CheckoutRepository {
     required bool openBill,
     String? memberId,
     String? tableNumber,
+    String? notes,
   }) async {
     createTransactionCalls++;
     receivedPin = pin;

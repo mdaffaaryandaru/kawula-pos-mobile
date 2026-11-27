@@ -1,7 +1,7 @@
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
-import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
-import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
 import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_validator.dart';
+import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
+import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 
 class OfflineReceiptSnapshotBuilder {
   const OfflineReceiptSnapshotBuilder();
@@ -19,6 +19,7 @@ class OfflineReceiptSnapshotBuilder {
     required bool openBill,
     required num paidAmount,
     required num serviceCharge,
+    String? notes,
   }) {
     final settings = checkout.settings;
     return {
@@ -57,6 +58,7 @@ class OfflineReceiptSnapshotBuilder {
       'discount_amount': checkout.discountAmount,
       'total_amount': checkout.total,
       'payment_method': checkout.paymentMethod,
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       'paid_amount': openBill ? 0 : paidAmount,
       'change_amount': checkout.changeAmount,
       'member_id': memberId,

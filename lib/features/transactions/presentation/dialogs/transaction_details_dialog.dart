@@ -7,6 +7,8 @@ import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/transaction_receipt_card.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class TransactionDetailsDialog extends StatefulWidget {
@@ -219,7 +221,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
       if (!mounted) return;
       setState(() {
         _isSubmittingAction = false;
-        _actionError = 'Operasi gagal: $error';
+        _actionError = userFacingErrorMessage(error);
       });
     }
   }
@@ -298,10 +300,13 @@ class _TransactionActionInfo extends StatelessWidget {
 
 String _formatActionDateTime(DateTime date) {
   final localDate = date.toLocal();
-  return '${localDate.day}/${localDate.month}/${localDate.year}, '
-      '${localDate.hour.toString().padLeft(2, '0')}.'
-      '${localDate.minute.toString().padLeft(2, '0')}.'
-      '${localDate.second.toString().padLeft(2, '0')}';
+  return DateFormatter.formatDateTime(
+    localDate,
+    dateTimeSeparator: ', ',
+    timeSeparator: '.',
+    includeSeconds: true,
+    padDateComponents: false,
+  );
 }
 
 class _TransactionActionInput {

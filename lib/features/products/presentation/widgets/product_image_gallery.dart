@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 // Project imports:
 import 'package:kawula_pos/features/products/presentation/models/product_draft.dart';
 import 'package:kawula_pos/features/products/presentation/widgets/product_management_helpers.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class ProductImageGallery extends StatefulWidget {
   const ProductImageGallery({
@@ -130,7 +131,7 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
       });
     } on PlatformException catch (error) {
       _showDialogMessage(
-        'Foto tidak dapat dipilih: ${error.message ?? error.code}',
+        userFacingErrorMessage(error.message ?? error.code),
       );
     }
   }

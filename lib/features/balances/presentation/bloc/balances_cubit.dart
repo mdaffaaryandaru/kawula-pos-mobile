@@ -4,32 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 // Project imports:
 import 'package:kawula_pos/features/balances/domain/entities/balance.dart';
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
-
-sealed class BalancesState {
-  const BalancesState();
-}
-
-final class BalancesLoading extends BalancesState {
-  const BalancesLoading();
-}
-
-final class BalancesLoaded extends BalancesState {
-  const BalancesLoaded({
-    required this.balances,
-    required this.history,
-    this.errorMessage,
-  });
-
-  final List<BalanceAccount> balances;
-  final List<BalanceHistoryEntry> history;
-  final String? errorMessage;
-}
-
-final class BalancesFailure extends BalancesState {
-  const BalancesFailure(this.message);
-
-  final String message;
-}
+import 'package:kawula_pos/features/balances/presentation/bloc/balances_state.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class BalancesCubit extends Cubit<BalancesState> {
   BalancesCubit(this._repository) : super(const BalancesLoading());
@@ -108,7 +84,6 @@ class BalancesCubit extends Cubit<BalancesState> {
   }
 
   String _messageFor(Object error) {
-    if (error is FormatException) return error.message;
-    return error.toString();
+    return userFacingErrorMessage(error);
   }
 }

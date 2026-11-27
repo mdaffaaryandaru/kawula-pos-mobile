@@ -1,10 +1,9 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
+import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 // Project imports:
 import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
 import 'package:kawula_pos/features/transactions/presentation/services/transaction_receipt_pdf.dart';
-import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 
 class TransactionReceiptCard extends StatelessWidget {
   const TransactionReceiptCard({
@@ -203,7 +202,7 @@ class TransactionReceiptCard extends StatelessWidget {
             ],
             if (receipt.notes.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text('Catatan transaksi: ${receipt.notes}'),
+              Text('Catatan Struk: ${receipt.notes}'),
             ],
             const SizedBox(height: 16),
             const Divider(),

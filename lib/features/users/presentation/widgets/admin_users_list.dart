@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
+import 'package:kawula_pos/features/auth/domain/entities/user_role.dart';
 import 'package:kawula_pos/framework/widgets/master_data_feedback.dart';
 import 'package:kawula_pos/framework/widgets/master_data_header.dart';
 import 'package:kawula_pos/framework/widgets/master_data_row_actions.dart';
@@ -110,10 +111,16 @@ class _AdminUsersListState extends State<AdminUsersList> {
       initialValue: _roleFilter,
       isExpanded: true,
       decoration: const InputDecoration(filled: true),
-      items: const [
+      items: [
         DropdownMenuItem(value: 'Semua Role', child: Text('Semua Role')),
-        DropdownMenuItem(value: 'Admin', child: Text('Admin')),
-        DropdownMenuItem(value: 'Kasir', child: Text('Kasir')),
+        DropdownMenuItem(
+          value: UserRole.admin.apiValue,
+          child: Text('Admin'),
+        ),
+        DropdownMenuItem(
+          value: UserRole.cashier.apiValue,
+          child: Text('Kasir'),
+        ),
       ],
       onChanged: (value) => setState(() => _roleFilter = value ?? 'Semua Role'),
     );
@@ -171,7 +178,7 @@ class _RoleChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = role == 'Admin';
+    final isAdmin = UserRole.fromApiValue(role) == UserRole.admin;
     final color = isAdmin
         ? Theme.of(context).colorScheme.primary
         : Colors.blueGrey;

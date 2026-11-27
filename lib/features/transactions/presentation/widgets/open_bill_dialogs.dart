@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 // Project imports:
 import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
+import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 Future<TransactionRecord?> showOpenBillsDialog(
@@ -190,13 +191,11 @@ class _OpenBillsDialog extends StatelessWidget {
 
   String _formatDate(DateTime? date) {
     if (date == null) return 'Waktu tidak tersedia';
-    final local = date.toLocal();
-    final day = local.day.toString().padLeft(2, '0');
-    final month = local.month.toString().padLeft(2, '0');
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    final second = local.second.toString().padLeft(2, '0');
-    return '$day/$month/${local.year}, $hour:$minute:$second';
+    return DateFormatter.formatDateTime(
+      date.toLocal(),
+      dateTimeSeparator: ', ',
+      includeSeconds: true,
+    );
   }
 }
 

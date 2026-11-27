@@ -2,32 +2,26 @@
 import 'dart:convert';
 
 // Package imports:
-import 'package:http/http.dart' as http;
+
 
 // Project imports:
 import 'package:kawula_pos/features/categories/data/models/managed_category_model.dart';
 import 'package:kawula_pos/framework/core/exceptions/api_exception.dart';
-import 'package:kawula_pos/framework/core/network/api_header_builder.dart';
-import 'package:kawula_pos/framework/core/network/api_response_decoder.dart';
-import 'package:kawula_pos/framework/core/network/api_url_builder.dart';
+import 'package:kawula_pos/framework/core/network/base_remote_data_source.dart';
 
-class CategoriesRemoteDataSource {
+class CategoriesRemoteDataSource extends BaseRemoteDataSource {
   const CategoriesRemoteDataSource(
-    this._client,
-    this._baseUrl,
-    this._readToken,
+    super.client,
+    super.baseUrl,
+    super.readToken,
   );
 
-  final http.Client _client;
-  final String _baseUrl;
-  final Future<String?> Function() _readToken;
-
   Future<List<ManagedCategoryModel>> getCategories() async {
-    final response = await _client.get(
-      _uri('categories'),
-      headers: await _authorizedHeaders(),
+    final response = await client.get(
+      apiUri('categories'),
+      headers: await authorizedHeaders(),
     );
-    final body = _decodeResponse(response);
+    final body = decodeResponse(response);
     if (body is! List) {
       throw const ApiException('Respons daftar kategori tidak valid.');
     }
@@ -52,14 +46,14 @@ class CategoriesRemoteDataSource {
       'description': description.trim(),
       'is_active': isActive,
     };
-    final uri = _uri(
+    final uri = apiUri(
       categoryId == null ? 'categories' : 'categories/$categoryId',
     );
-    final headers = await _authorizedJsonHeaders();
+    final headers = await authorizedHeaders(includeContentType: true);
     final response = categoryId == null
-        ? await _client.post(uri, headers: headers, body: jsonEncode(payload))
-        : await _client.patch(uri, headers: headers, body: jsonEncode(payload));
-    final body = _decodeResponse(response);
+        ? await client.post(uri, headers: headers, body: jsonEncode(payload))
+        : await client.patch(uri, headers: headers, body: jsonEncode(payload));
+    final body = decodeResponse(response);
     if (body is! Map<String, dynamic>) {
       throw const ApiException('Respons server kategori tidak valid.');
     }
@@ -67,25 +61,10 @@ class CategoriesRemoteDataSource {
   }
 
   Future<void> deleteCategory(String categoryId) async {
-    final response = await _client.delete(
-      _uri('categories/$categoryId'),
-      headers: await _authorizedHeaders(),
+    final response = await client.delete(
+      apiUri('categories/$categoryId'),
+      headers: await authorizedHeaders(),
     );
-    _decodeResponse(response);
+    decodeResponse(response);
   }
-
-  Uri _uri(String path) => buildApiUri(_baseUrl, path);
-
-  Future<Map<String, String>> _authorizedHeaders() async {
-    final token = await _readToken();
-    return {...buildAuthorizationHeaders(token), 'Accept': 'application/json'};
-  }
-
-  Future<Map<String, String>> _authorizedJsonHeaders() async => {
-    ...await _authorizedHeaders(),
-    'Content-Type': 'application/json',
-  };
-
-  Object? _decodeResponse(http.Response response) =>
-      decodeApiResponse(response);
 }

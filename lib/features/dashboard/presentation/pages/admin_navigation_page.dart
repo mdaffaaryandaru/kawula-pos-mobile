@@ -1,32 +1,34 @@
 import 'dart:async';
 
-// Flutter imports:
-import 'package:flutter/material.dart';
-
 // Package imports:
 import 'package:connectivity_plus/connectivity_plus.dart';
+// Flutter imports:
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
 import 'package:kawula_pos/features/auth/presentation/bloc/auth_cubit.dart';
-import 'package:kawula_pos/features/dashboard/application/admin_dependencies.dart';
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
+import 'package:kawula_pos/features/dashboard/application/admin_dependencies.dart';
 import 'package:kawula_pos/features/dashboard/presentation/pages/admin_dashboard_page.dart';
 import 'package:kawula_pos/features/dashboard/presentation/pages/admin_management_page.dart';
+import 'package:kawula_pos/features/dashboard/presentation/widgets/internet_required_notice.dart';
 import 'package:kawula_pos/features/dashboard/presentation/widgets/offline_sales_tab.dart';
+import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
+import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
+import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
+import 'package:kawula_pos/features/offline/presentation/pages/offline_transaction_queue_page.dart';
 import 'package:kawula_pos/features/products/presentation/pages/catalog_page.dart';
+import 'package:kawula_pos/features/products/presentation/widgets/catalog_offline_status_widgets.dart';
 import 'package:kawula_pos/features/shifts/domain/repositories/shifts_repository.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_cubit.dart';
 import 'package:kawula_pos/features/shifts/presentation/bloc/shifts_state.dart';
 import 'package:kawula_pos/features/store_settings/domain/repositories/auto_close_settings_provider.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
-import 'package:kawula_pos/features/offline/domain/repositories/offline_transaction_queue_repository.dart';
 import 'package:kawula_pos/features/transactions/presentation/pages/admin_transaction_report_page.dart';
-import 'package:kawula_pos/features/offline/application/offline_sales_repository_factory.dart';
-import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
-import 'package:kawula_pos/features/offline/domain/services/offline_transaction_sync.dart';
 
 class AdminNavigationPage extends StatefulWidget {
   const AdminNavigationPage({
@@ -35,6 +37,7 @@ class AdminNavigationPage extends StatefulWidget {
     required this.adminDependencies,
     required this.shiftsRepository,
     this.offlineNetworkStatusController,
+    this.offlineSalesModeController,
     this.offlineTransactionSyncService,
     required this.checkoutRepository,
     required this.offlineTransactionQueueRepository,
@@ -47,6 +50,7 @@ class AdminNavigationPage extends StatefulWidget {
   final AdminDependencies adminDependencies;
   final ShiftsRepository shiftsRepository;
   final OfflineNetworkStatusController? offlineNetworkStatusController;
+  final OfflineSalesModeController? offlineSalesModeController;
   final OfflineTransactionSync? offlineTransactionSyncService;
   final CheckoutRepository checkoutRepository;
   final OfflineTransactionQueueRepository offlineTransactionQueueRepository;
@@ -79,7 +83,7 @@ class _AdminNavigationPageState extends State<AdminNavigationPage>
     _listenToShifts(_shiftsCubit);
     _pages = List<Widget?>.filled(3, null);
     _pages[0] = _pageAt(0);
-    if (canUseOfflineSales(widget.admin.role) &&
+    if (canUseOfflineSales(widget.admin.userRole) &&
         widget.offlineNetworkStatusController != null) {
       WidgetsBinding.instance.addObserver(this);
       _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
@@ -253,7 +257,7 @@ class _AdminNavigationPageState extends State<AdminNavigationPage>
     if (index == _selectedIndex) return;
     setState(() {
       _selectedIndex = index;
-      _pages[index] ??= _pageAt(index);
+      if (index == 2 || _pages[index] == null) _pages[index] = _pageAt(index);
     });
     if (index == 0) _dashboardKey.currentState?.refresh();
     if (index == 1) _catalogPageKey.currentState?.refreshCatalog();
@@ -293,6 +297,7 @@ class _AdminNavigationPageState extends State<AdminNavigationPage>
         offlineNetworkStatusController: widget.offlineNetworkStatusController,
         offlineTransactionSyncService: widget.offlineTransactionSyncService,
         autoCloseSettingsProvider: widget.autoCloseSettingsProvider,
+        outletsRepository: widget.adminDependencies.outletsRepository,
         catalogPageKey: _catalogPageKey,
       ),
       2 => _onlineOnly(
@@ -324,26 +329,94 @@ class _AdminNavigationPageState extends State<AdminNavigationPage>
           membersRepository: widget.adminDependencies.membersRepository,
           membershipProgramsRepository:
               widget.adminDependencies.membershipProgramsRepository,
+          offlineStatusBanner: _offlineStatusBanner(),
         ),
+        statusBanner: _offlineStatusBanner(),
       ),
       _ => const SizedBox.shrink(),
     };
   }
 
-  Widget _onlineOnly(Widget child) => _OnlineOnlyAdminPage(
-    statusController: widget.offlineNetworkStatusController,
-    child: child,
-  );
+  Widget _offlineStatusBanner() {
+    final controller = widget.offlineSalesModeController;
+    if (controller == null) return const SizedBox.shrink();
+    final hasSyncService = widget.offlineTransactionSyncService != null;
+    return OfflineSalesStatusPanel(
+      networkStatusController: widget.offlineNetworkStatusController,
+      salesModeController: controller,
+      queueCount: hasSyncService ? _pendingQueueCount() : null,
+      onOpenQueue: hasSyncService ? _openOfflineQueue : null,
+    );
+  }
+
+  Future<int> _pendingQueueCount() async {
+    final state = _shiftsCubit.state;
+    if (!canUseOfflineSales(widget.admin.userRole) ||
+        state is! ShiftsActive ||
+        state.shift.outletId == null ||
+        state.shift.outletId!.isEmpty) {
+      return 0;
+    }
+
+    return widget.offlineTransactionQueueRepository
+        .getUnresolvedTransactionCount(
+          ownerUserId: widget.admin.id,
+          outletId: state.shift.outletId!,
+          shiftId: state.shift.id,
+        );
+  }
+
+  Future<void> _openOfflineQueue() async {
+    final syncService = widget.offlineTransactionSyncService;
+    final state = _shiftsCubit.state;
+    if (syncService == null ||
+        !canUseOfflineSales(widget.admin.userRole) ||
+        state is! ShiftsActive ||
+        state.shift.outletId == null ||
+        state.shift.outletId!.isEmpty) {
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OfflineTransactionQueuePage(
+          user: widget.admin,
+          outletId: state.shift.outletId!,
+          shiftId: state.shift.id,
+          queueRepository: widget.offlineTransactionQueueRepository,
+          syncService: syncService,
+          offlineNetworkStatusController:
+              widget.offlineNetworkStatusController,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (_selectedIndex == 2) _pages[2] = _pageAt(2);
+    });
+  }
+
+  Widget _onlineOnly(Widget child, {Widget? statusBanner}) =>
+      _OnlineOnlyAdminPage(
+        statusController: widget.offlineNetworkStatusController,
+        statusBanner: statusBanner,
+        onRefresh: () => unawaited(_refreshConnectivity()),
+        child: child,
+      );
 }
 
 class _OnlineOnlyAdminPage extends StatelessWidget {
   const _OnlineOnlyAdminPage({
     required this.statusController,
     required this.child,
+    required this.onRefresh,
+    this.statusBanner,
   });
 
   final OfflineNetworkStatusController? statusController;
   final Widget child;
+  final VoidCallback onRefresh;
+  final Widget? statusBanner;
 
   @override
   Widget build(BuildContext context) {
@@ -356,24 +429,17 @@ class _OnlineOnlyAdminPage extends StatelessWidget {
         final status = snapshot.data ?? controller.status;
         return status != OfflineNetworkStatus.online
             ? Scaffold(
-                body: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.cloud_off_outlined, size: 48),
-                        const SizedBox(height: 16),
-                        Text(
-                          status == OfflineNetworkStatus.checking
-                              ? 'Memverifikasi koneksi dan sesi...'
-                              : 'Halaman ini memerlukan koneksi internet.',
-                          style: Theme.of(context).textTheme.titleMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                appBar: AppBar(title: const Text('Manajemen')),
+                body: Column(
+                  children: [
+                    ?statusBanner,
+                    Expanded(
+                      child: InternetRequiredNotice(
+                        status: status,
+                        onRefresh: onRefresh,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               )
             : child;

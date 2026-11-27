@@ -13,6 +13,13 @@ class CartItem {
   final List<SelectedProductVariant> selectedVariants;
   final String notes;
 
+  num get undiscountedUnitPrice =>
+      product.price +
+      selectedVariants.fold<num>(
+        0,
+        (total, variant) => total + variant.priceAdjustment,
+      );
+
   num get unitPrice =>
       product.discountedPrice +
       selectedVariants.fold<num>(

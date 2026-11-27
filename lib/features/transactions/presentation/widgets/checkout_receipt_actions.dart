@@ -1,14 +1,13 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
-
+import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
+// Project imports:
+import 'package:kawula_pos/features/transactions/presentation/pages/checkout_page.dart';
+import 'package:kawula_pos/features/transactions/presentation/services/transaction_receipt_pdf.dart';
+import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 // Package imports:
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
-
-// Project imports:
-import 'package:kawula_pos/features/transactions/presentation/pages/checkout_page.dart';
-import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
-import 'package:kawula_pos/features/transactions/presentation/services/transaction_receipt_pdf.dart';
 
 extension CheckoutReceiptActions on CheckoutPageState {
   Future<void> shareReceipt(TransactionReceiptData receipt) async {
@@ -33,7 +32,7 @@ extension CheckoutReceiptActions on CheckoutPageState {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Struk tidak dapat dibagikan: $error')),
+        SnackBar(content: Text(userFacingErrorMessage(error))),
       );
     }
   }
@@ -49,7 +48,7 @@ extension CheckoutReceiptActions on CheckoutPageState {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Struk tidak dapat dicetak: $error')),
+        SnackBar(content: Text(userFacingErrorMessage(error))),
       );
     }
   }

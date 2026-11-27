@@ -1,7 +1,6 @@
 // Flutter imports:
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 // Project imports:
 import 'package:kawula_pos/features/categories/domain/entities/managed_category.dart';
 import 'package:kawula_pos/features/discounts/domain/entities/discount_definition.dart';
@@ -9,8 +8,8 @@ import 'package:kawula_pos/features/products/domain/entities/catalog_product.dar
 import 'package:kawula_pos/features/products/domain/entities/product_management.dart';
 import 'package:kawula_pos/features/products/presentation/models/product_draft.dart';
 import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
-import 'package:kawula_pos/features/products/presentation/widgets/product_management_helpers.dart';
 import 'package:kawula_pos/features/products/presentation/widgets/product_image_gallery.dart';
+import 'package:kawula_pos/features/products/presentation/widgets/product_management_helpers.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
 class ProductDialog extends StatefulWidget {
