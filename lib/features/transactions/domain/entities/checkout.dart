@@ -154,10 +154,14 @@ class CheckoutResultVariant {
   const CheckoutResultVariant({
     required this.groupName,
     required this.optionName,
+    this.optionId,
+    this.priceAdjustment = 0,
   });
 
   final String groupName;
   final String optionName;
+  final String? optionId;
+  final num priceAdjustment;
 }
 
 class TransactionRecord {
@@ -182,6 +186,8 @@ class TransactionRecord {
     this.cashierName = '',
     this.cashierId = '',
     this.memberName = '',
+    this.memberId = '',
+    this.memberPhoneNumber = '',
     this.tableNumber = '',
     this.refundReason = '',
     this.refundedAt,
@@ -208,6 +214,8 @@ class TransactionRecord {
   final String cashierName;
   final String cashierId;
   final String memberName;
+  final String memberId;
+  final String memberPhoneNumber;
   final String tableNumber;
   final String refundReason;
   final DateTime? refundedAt;
@@ -239,6 +247,10 @@ class TransactionRecord {
         cashierName: cashierName.isEmpty ? fallback.cashierName : cashierName,
         cashierId: cashierId.isEmpty ? fallback.cashierId : cashierId,
         memberName: memberName.isEmpty ? fallback.memberName : memberName,
+        memberId: memberId.isEmpty ? fallback.memberId : memberId,
+        memberPhoneNumber: memberPhoneNumber.isEmpty
+            ? fallback.memberPhoneNumber
+            : memberPhoneNumber,
         tableNumber: tableNumber.isEmpty ? fallback.tableNumber : tableNumber,
         refundReason: refundReason.isEmpty
             ? fallback.refundReason

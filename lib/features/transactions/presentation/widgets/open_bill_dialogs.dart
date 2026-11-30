@@ -8,15 +8,58 @@ import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/framework/core/formatters/date_formatter.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
-Future<TransactionRecord?> showOpenBillsDialog(
+Future<OpenBillSelection?> showOpenBillsDialog(
   BuildContext context,
-  List<TransactionRecord> transactions,
-) {
-  return showDialog<TransactionRecord>(
+  List<TransactionRecord> transactions, {
+  required bool canUseServerActions,
+}) {
+  return showDialog<OpenBillSelection>(
     context: context,
-    builder: (_) => _OpenBillsDialog(transactions: transactions),
+    builder: (_) => _OpenBillsDialog(
+      transactions: transactions,
+      canUseServerActions: canUseServerActions,
+    ),
   );
 }
+
+enum OpenBillAction { edit, pay, cancel }
+
+class OpenBillSelection {
+  const OpenBillSelection({required this.transaction, required this.action});
+
+  final TransactionRecord transaction;
+  final OpenBillAction action;
+}
+
+Future<bool> showCancelOpenBillConfirmation(
+  BuildContext context,
+  TransactionRecord transaction,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Batalkan Open Bill?'),
+        content: Text(
+          'Open Bill ${transaction.id} akan diubah statusnya menjadi dibatalkan. '
+          'Tindakan ini tidak dapat dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Kembali'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            child: const Text('Batalkan Open Bill'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 Future<OpenBillPaymentInput?> showOpenBillPaymentDialog(
   BuildContext context, {
@@ -43,9 +86,13 @@ class OpenBillPaymentInput {
 }
 
 class _OpenBillsDialog extends StatelessWidget {
-  const _OpenBillsDialog({required this.transactions});
+  const _OpenBillsDialog({
+    required this.transactions,
+    required this.canUseServerActions,
+  });
 
   final List<TransactionRecord> transactions;
+  final bool canUseServerActions;
 
   @override
   Widget build(BuildContext context) {
@@ -92,56 +139,77 @@ class _OpenBillsDialog extends StatelessWidget {
                     (total, item) => total + item.quantity,
                   );
                   final isOffline = transaction.id.startsWith('OFF-');
+                  final actionsEnabled = !isOffline && canUseServerActions;
                   return Material(
                     color: isOffline
                         ? const Color(0xFFFFF7ED)
                         : const Color(0xFFFFFBEB),
                     borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => Navigator.of(context).pop(transaction),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 14,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: isOffline
+                              ? const Color(0xFFFB923C)
+                              : const Color(0xFFFBBF24),
                         ),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: isOffline
-                                ? const Color(0xFFFB923C)
-                                : const Color(0xFFFBBF24),
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    transaction.cashierName.isEmpty
-                                        ? 'Kasir'
-                                        : transaction.cashierName,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  if (isOffline)
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 4),
-                                      child: Text(
-                                        'LOKAL · BELUM TERSINKRON',
-                                        style: TextStyle(
-                                          color: Color(0xFFC2410C),
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.receipt_long_outlined),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      transaction.cashierName.isEmpty
+                                          ? 'Kasir'
+                                          : transaction.cashierName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                  const SizedBox(height: 4),
+                                    Text(
+                                      'Meja: ${transaction.tableNumber.isEmpty ? '—' : transaction.tableNumber} · '
+                                      'Outlet: ${transaction.outletName.isEmpty ? 'Tidak tersedia' : transaction.outletName}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                    Text(
+                                      _formatDate(transaction.createdAt),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
                                   Text(
-                                    _formatDate(transaction.createdAt),
+                                    formatRupiah(transaction.totalAmount),
+                                    style: const TextStyle(
+                                      color: Color(0xFFB45309),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$itemCount item',
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: AppColors.textSecondary,
@@ -149,34 +217,95 @@ class _OpenBillsDialog extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  formatRupiah(transaction.totalAmount),
-                                  style: const TextStyle(
-                                    color: Color(0xFFB45309),
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                            ],
+                          ),
+                          if (isOffline)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Text(
+                                'OFFLINE · BELUM TERKIRIM · Tindakan sistem tidak tersedia',
+                                style: TextStyle(
+                                  color: Color(0xFFC2410C),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                Text(
-                                  '$itemCount item',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.textSecondary,
+                              ),
+                            ),
+                          if (!isOffline && !canUseServerActions)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Tindakan server tersedia saat jaringan online dan Mode Penjualan bukan offline.',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
+                                    ),
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                          for (final item in transaction.items)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Text(
+                                _formatTransactionItem(item),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          if (transaction.notes.trim().isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Catatan struk: ${transaction.notes}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: !actionsEnabled
+                                    ? null
+                                    : () => Navigator.of(context).pop(
+                                        OpenBillSelection(
+                                          transaction: transaction,
+                                          action: OpenBillAction.edit,
+                                        ),
                                       ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: AppColors.textSecondary,
-                            ),
-                          ],
-                        ),
+                                icon: const Icon(Icons.add_shopping_cart),
+                                label: const Text('Tambah Produk'),
+                              ),
+                              FilledButton.icon(
+                                onPressed: !actionsEnabled
+                                    ? null
+                                    : () => Navigator.of(context).pop(
+                                        OpenBillSelection(
+                                          transaction: transaction,
+                                          action: OpenBillAction.pay,
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.payments_outlined),
+                                label: const Text('Bayar'),
+                              ),
+                              TextButton.icon(
+                                onPressed: !actionsEnabled
+                                    ? null
+                                    : () => Navigator.of(context).pop(
+                                        OpenBillSelection(
+                                          transaction: transaction,
+                                          action: OpenBillAction.cancel,
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.cancel_outlined),
+                                label: const Text('Batalkan'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   );
@@ -196,6 +325,18 @@ class _OpenBillsDialog extends StatelessWidget {
       dateTimeSeparator: ', ',
       includeSeconds: true,
     );
+  }
+
+  String _formatTransactionItem(TransactionRecordItem item) {
+    final variants = item.selectedVariants
+        .map((variant) => '${variant.groupName}: ${variant.optionName}')
+        .join(', ');
+    final details = <String>[
+      if (variants.isNotEmpty) variants,
+      if (item.notes.trim().isNotEmpty) 'Catatan: ${item.notes.trim()}',
+    ];
+    return '• ${item.productName} × ${item.quantity}'
+        '${details.isEmpty ? '' : ' (${details.join(' · ')})'}';
   }
 }
 

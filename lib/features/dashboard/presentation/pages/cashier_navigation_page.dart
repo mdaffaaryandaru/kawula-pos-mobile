@@ -207,6 +207,7 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
         cashier: widget.user,
         checkoutRepository: widget.checkoutRepository,
         balancesRepository: widget.balancesRepository,
+        outletsRepository: widget.outletsRepository,
         networkStatusController: widget.offlineNetworkStatusController,
         onRefresh: () => unawaited(_refreshConnectivity()),
         offlineStatusBanner: salesModeController == null
@@ -306,8 +307,7 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
           shiftId: state.shift.id,
           queueRepository: widget.offlineTransactionQueueRepository,
           syncService: syncService,
-          offlineNetworkStatusController:
-              widget.offlineNetworkStatusController,
+          offlineNetworkStatusController: widget.offlineNetworkStatusController,
         ),
       ),
     );
@@ -323,6 +323,7 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
         builder: (_) => AdminTransactionReportPage(
           checkoutRepository: widget.checkoutRepository,
           balancesRepository: widget.balancesRepository,
+          outletsRepository: widget.outletsRepository,
           canRecordExpenses: false,
         ),
       ),

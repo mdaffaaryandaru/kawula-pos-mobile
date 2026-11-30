@@ -49,7 +49,7 @@ extension CheckoutReceiptWidgets on CheckoutPageState {
                       ? result.status == 'needs_reconciliation'
                             ? 'Status transaksi belum dapat dipastikan'
                             : isPending
-                            ? 'Open Bill lokal tersimpan'
+                            ? 'Open Bill offline tersimpan'
                             : 'Transaksi tersimpan di perangkat'
                       : isPending
                       ? 'Open bill berhasil dibuat'
@@ -63,8 +63,8 @@ extension CheckoutReceiptWidgets on CheckoutPageState {
                 Text(
                   result.isOffline
                       ? result.status == 'needs_reconciliation'
-                            ? 'Status server belum dapat dipastikan. Jangan kirim ulang transaksi ini.'
-                            : 'BELUM TERSINKRON — transaksi masih tersimpan di perangkat'
+                            ? 'Status transaksi belum pasti. Jangan ulangi transaksi.'
+                            : 'BELUM TERKIRIM — transaksi masih tersimpan di perangkat'
                       : isPending
                       ? 'Transaksi ini belum lunas'
                       : 'Transaksi berhasil dicatat',
@@ -77,21 +77,74 @@ extension CheckoutReceiptWidgets on CheckoutPageState {
           const SizedBox(height: 12),
           TransactionReceiptCard(receipt: receipt),
           const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const ValueKey('receipt-print-ticket'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: isReceiptPrintActionRunning
+                ? null
+                : () => printOrderTicket(result, settings),
+            icon:
+                isPrintingReceiptAction(CheckoutReceiptPrintAction.orderTicket)
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.receipt_long_outlined),
+            label: Text(
+              isPrintingReceiptAction(CheckoutReceiptPrintAction.orderTicket)
+                  ? 'Menyiapkan tiket...'
+                  : 'Print Tiket Pesanan',
+            ),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
+            key: const ValueKey('receipt-share'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
             onPressed: () => shareReceipt(receipt),
             icon: const Icon(Icons.share_outlined),
             label: const Text('Bagikan struk'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: () => printReceipt(receipt),
-            icon: const Icon(Icons.print_outlined),
-            label: const Text('Cetak struk'),
+            key: const ValueKey('receipt-print'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: isReceiptPrintActionRunning
+                ? null
+                : () => printReceipt(receipt),
+            icon:
+                isPrintingReceiptAction(
+                  CheckoutReceiptPrintAction.customerReceipt,
+                )
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.print_outlined),
+            label: Text(
+              isPrintingReceiptAction(
+                    CheckoutReceiptPrintAction.customerReceipt,
+                  )
+                  ? 'Menyiapkan struk...'
+                  : 'Cetak struk',
+            ),
           ),
           const SizedBox(height: 8),
-          FilledButton(
+          FilledButton.icon(
+            key: const ValueKey('receipt-back-to-catalog'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Kembali ke katalog'),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Kembali ke katalog'),
           ),
         ],
       ),

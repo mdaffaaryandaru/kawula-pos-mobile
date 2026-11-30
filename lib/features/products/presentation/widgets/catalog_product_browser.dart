@@ -13,12 +13,14 @@ class CatalogProductBrowser extends StatelessWidget {
     required this.searchController,
     required this.onProductTap,
     required this.refreshVersion,
+    this.canAddProduct,
   });
 
   final CatalogLoaded state;
   final TextEditingController searchController;
   final ValueChanged<CatalogProduct> onProductTap;
   final int refreshVersion;
+  final bool Function(CatalogProduct product)? canAddProduct;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +111,7 @@ class CatalogProductBrowser extends StatelessWidget {
                 contentKey:
                     '${state.selectedCategoryId}-${state.searchQuery}-$refreshVersion',
                 onProductTap: onProductTap,
+                canAddProduct: canAddProduct,
               ),
             ),
           ],

@@ -5,8 +5,10 @@ import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/transactions/data/datasources/checkout_remote_data_source.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
+import 'package:kawula_pos/features/transactions/domain/repositories/server_open_bill_creator.dart';
 
-class CheckoutRepositoryImpl implements CheckoutRepository {
+class CheckoutRepositoryImpl
+    implements CheckoutRepository, ServerOpenBillCreator {
   const CheckoutRepositoryImpl(this._remoteDataSource);
 
   final CheckoutRemoteDataSource _remoteDataSource;
@@ -99,4 +101,27 @@ class CheckoutRepositoryImpl implements CheckoutRepository {
       notes: notes,
     );
   }
+
+  @override
+  Future<CheckoutResult> createServerOpenBillReplacement({
+    required String outletId,
+    required List<CartItem> items,
+    required num estimatedTotal,
+    required num serviceCharge,
+    String? memberId,
+    String? tableNumber,
+    String? notes,
+  }) => _remoteDataSource.createTransaction(
+    outletId: outletId,
+    items: items,
+    estimatedTotal: estimatedTotal,
+    serviceCharge: serviceCharge,
+    paymentMethod: 'OPEN_BILL',
+    paidAmount: 0,
+    pin: null,
+    openBill: true,
+    memberId: memberId,
+    tableNumber: tableNumber,
+    notes: notes,
+  );
 }

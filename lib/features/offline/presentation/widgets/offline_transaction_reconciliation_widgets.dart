@@ -11,8 +11,8 @@ import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 String offlineReconciliationStatusLabel(String status) => switch (status) {
   'pending_sync' => 'Menunggu pengiriman data',
-  'syncing' => 'Sedang disinkronkan',
-  'synced' => 'Tersinkron',
+  'syncing' => 'Sedang dikirim',
+  'synced' => 'Sudah dikirim',
   'failed' => 'Gagal',
   'needs_reconciliation' => 'Perlu pencocokan',
   'resolved_manually' => 'Diselesaikan manual',
@@ -160,10 +160,10 @@ class OfflineReconciliationTransactionDetailDialog extends StatelessWidget {
             Text('Jenis transaksi: ${record.transactionType}'),
             Text('Status: ${offlineReconciliationStatusLabel(record.status)}'),
             if (record.remoteTransactionId != null)
-              Text('ID transaksi server: ${record.remoteTransactionId}'),
+              Text('No. Transaksi: ${record.remoteTransactionId}'),
             if (record.status == 'resolved_manually' &&
                 record.remoteTransactionId == null)
-              const Text('Transaksi tidak tersinkron ke server.'),
+              const Text('Transaksi tidak terkirim ke sistem.'),
             if (record.lastError != null)
               Text(userFacingErrorMessage(record.lastError!)),
             const SizedBox(height: 12),
@@ -251,10 +251,10 @@ class _ReconciliationMatchDialogState
                       ?.copyWith(color: Theme.of(context).colorScheme.error),
                 ),
               const SizedBox(height: 12),
-              const Text('Struk transaksi lokal:'),
+              const Text('Struk transaksi offline:'),
               _buildLocalReceipt(local),
               const SizedBox(height: 12),
-              const Text('Transaksi server:'),
+              const Text('Transaksi sistem:'),
               TransactionReceiptCard(
                 receipt: TransactionReceiptData.fromTransaction(remote),
                 showUnitPrice: true,

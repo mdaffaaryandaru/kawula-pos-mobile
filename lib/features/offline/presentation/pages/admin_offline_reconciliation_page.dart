@@ -257,8 +257,8 @@ class _AdminOfflineReconciliationPageState
     if (_readOnly) return;
     final reason = await showReconciliationReasonDialog(
       context,
-      title: 'Tandai ditangani di luar sistem',
-      message: 'Tindakan ini hanya untuk penolakan server yang pasti. Transaksi tidak dianggap tersinkron dan tidak dihapus.',
+      title: 'Tandai selesai di luar aplikasi.',
+      message: 'Tindakan ini hanya untuk penolakan server yang pasti. Transaksi tidak dianggap Sudah dikirim dan tidak dihapus.',
     );
     if (reason == null || !mounted) return;
     setState(() => _isWorking = true);
@@ -271,7 +271,7 @@ class _AdminOfflineReconciliationPageState
       );
       if (mounted) {
         _showMessage(
-          'Transaksi ditandai ditangani di luar sistem; tidak tersinkron ke server.',
+          'Transaksi ditandai ditangani di luar aplikasi; tidak terkirim ke sistem.',
         );
       }
     } catch (error) {
@@ -330,7 +330,7 @@ class _AdminOfflineReconciliationPageState
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text(
-                'Mode hanya-baca: verifikasi Admin online diperlukan untuk tindakan pencocokan.',
+                'Hanya bisa dilihat: Login sebagai Admin saat online untuk tindakan pencocokan.',
               ),
             ),
           Padding(

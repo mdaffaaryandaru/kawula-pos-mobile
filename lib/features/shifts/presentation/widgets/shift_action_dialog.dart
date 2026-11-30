@@ -136,7 +136,7 @@ class _ShiftActionDialogState extends State<_ShiftActionDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Antrean offline tidak dapat diperiksa. Shift tidak ditutup. '
+              'Transaksi Offline tidak dapat diperiksa. Shift tidak ditutup. '
               '${userFacingErrorMessage(error)}',
             ),
           ),

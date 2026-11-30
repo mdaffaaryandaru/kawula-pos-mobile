@@ -55,7 +55,7 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
       throw ArgumentError.value(
         transactionLocalId,
         'localId',
-        'ID transaksi lokal harus diawali OFF-.',
+        'ID Transaksi offline harus diawali OFF-.',
       );
     }
     final payloadJson = encodeJsonWithoutCredentials(payload);
@@ -162,7 +162,7 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
       throw ArgumentError.value(
         remoteTransactionId,
         'remoteTransactionId',
-        'ID transaksi server wajib untuk pencocokan.',
+        'No. Transaksi wajib untuk pencocokan.',
       );
     }
     if (resolutionType == 'handled_outside_server' &&
@@ -223,7 +223,7 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
         if (current.remoteTransactionId != null &&
             current.remoteTransactionId != requestedRemoteId) {
           throw StateError(
-            'Transaksi lokal sudah terhubung ke ID server lain.',
+            'Transaksi Offline sudah terhubung ke ID server lain.',
           );
         }
         await _ensureRemoteTransactionIdAvailable(
@@ -314,6 +314,20 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
         .get();
   }
 
+  Future<List<OfflineTransaction>> getUnresolvedByOwner(String ownerUserId) {
+    return (select(_database.offlineTransactions)
+          ..where(
+            (record) =>
+                record.ownerUserId.equals(ownerUserId) &
+                record.status.isIn(unresolvedStatuses),
+          )
+          ..orderBy([
+            (record) => OrderingTerm.asc(record.createdAtLocal),
+            (record) => OrderingTerm.asc(record.localId),
+          ]))
+        .get();
+  }
+
   Future<List<OfflineTransaction>> getUnresolvedTransactions({
     required String ownerUserId,
     required String outletId,
@@ -334,6 +348,24 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
         .get();
   }
 
+  Future<List<OfflineTransaction>> getUnresolvedTransactionsByShift({
+    required String ownerUserId,
+    required String shiftId,
+  }) {
+    return (select(_database.offlineTransactions)
+          ..where(
+            (record) =>
+                record.ownerUserId.equals(ownerUserId) &
+                record.shiftId.equals(shiftId) &
+                record.status.isIn(unresolvedStatuses),
+          )
+          ..orderBy([
+            (record) => OrderingTerm.asc(record.createdAtLocal),
+            (record) => OrderingTerm.asc(record.localId),
+          ]))
+        .get();
+  }
+
   Future<List<OfflineTransaction>> getUnresolvedSales({
     required String ownerUserId,
     required String outletId,
@@ -343,6 +375,23 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
             (record) =>
                 record.ownerUserId.equals(ownerUserId) &
                 record.outletId.equals(outletId) &
+                record.transactionType.equals('sale') &
+                record.status.isIn(unresolvedStatuses),
+          )
+          ..orderBy([
+            (record) => OrderingTerm.asc(record.createdAtLocal),
+            (record) => OrderingTerm.asc(record.localId),
+          ]))
+        .get();
+  }
+
+  Future<List<OfflineTransaction>> getUnresolvedSalesByOwner({
+    required String ownerUserId,
+  }) {
+    return (select(_database.offlineTransactions)
+          ..where(
+            (record) =>
+                record.ownerUserId.equals(ownerUserId) &
                 record.transactionType.equals('sale') &
                 record.status.isIn(unresolvedStatuses),
           )
@@ -424,7 +473,7 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
         if (current.remoteTransactionId != null &&
             current.remoteTransactionId != remoteTransactionId) {
           throw StateError(
-            'Transaksi lokal sudah terhubung ke ID server lain.',
+            'Transaksi Offline sudah terhubung ke ID server lain.',
           );
         }
         await _ensureRemoteTransactionIdAvailable(
@@ -505,7 +554,7 @@ class OfflineTransactionsDao extends DatabaseAccessor<AppDatabase> {
     );
     if (otherTransactionUsesId || otherAuditUsesId) {
       throw StateError(
-        'ID transaksi server sudah terhubung ke transaksi lokal lain.',
+        'No. Transaksi sudah terhubung ke transaksi Offline lain.',
       );
     }
   }

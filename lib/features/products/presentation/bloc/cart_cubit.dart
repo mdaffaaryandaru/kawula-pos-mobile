@@ -56,6 +56,42 @@ class CartCubit extends Cubit<CartState> {
     return null;
   }
 
+  String? updateVariants(
+    String selectionKey,
+    List<SelectedProductVariant> selectedVariants,
+  ) {
+    final items = [...state.items];
+    final index = items.indexWhere((item) => item.selectionKey == selectionKey);
+    if (index == -1) return null;
+
+    final item = items[index];
+    final updatedItem = CartItem(
+      product: item.product,
+      quantity: item.quantity,
+      selectedVariants: List.unmodifiable(selectedVariants),
+      notes: item.notes,
+    );
+    if (items.asMap().entries.any(
+      (entry) =>
+          entry.key != index &&
+          entry.value.selectionKey == updatedItem.selectionKey,
+    )) {
+      return 'Produk dengan kombinasi varian tersebut sudah ada di keranjang.';
+    }
+    if (state.editingOpenBillId == null) {
+      final issue = state.validateProductQuantity(
+        item.product,
+        quantity: item.quantity,
+        excludingSelectionKey: selectionKey,
+      );
+      if (issue != null) return issue.message;
+    }
+
+    items[index] = updatedItem;
+    emit(state.copyWith(items: List.unmodifiable(items)));
+    return null;
+  }
+
   String? increment(String selectionKey) {
     return _updateQuantity(selectionKey, 1);
   }
@@ -119,11 +155,62 @@ class CartCubit extends Cubit<CartState> {
   }
 
   void selectMember(Member? member) {
-    if (member == state.selectedMember) return;
+    if (member == state.selectedMember &&
+        member?.id == state.selectedMemberId) {
+      return;
+    }
     emit(
       state.copyWith(
         selectedMember: member,
+        selectedMemberId: member?.id,
+        selectedMemberName: member?.name ?? '',
+        selectedMemberPhoneNumber: member?.phoneNumber ?? '',
         clearSelectedMember: member == null,
+      ),
+    );
+  }
+
+  void loadOpenBill({
+    required String transactionId,
+    required List<CartItem> items,
+    required String outletId,
+    required String outletName,
+    required String tableNumber,
+    required String receiptNotes,
+    required String? memberId,
+    required String memberName,
+    required String memberPhoneNumber,
+    required bool useServiceCharge,
+  }) {
+    final baselineQuantitiesByProductId = <String, int>{};
+    for (final item in items) {
+      baselineQuantitiesByProductId.update(
+        item.product.id,
+        (quantity) => quantity + item.quantity,
+        ifAbsent: () => item.quantity,
+      );
+    }
+
+    emit(
+      CartState(
+        List.unmodifiable(items),
+        receiptNotes: receiptNotes,
+        tableNumber: tableNumber,
+        defaultOutletId: state.defaultOutletId,
+        defaultOutletName: state.defaultOutletName,
+        selectedOutletId: outletId,
+        selectedOutletName: outletName,
+        selectedMemberId: memberId,
+        selectedMemberName: memberName,
+        selectedMemberPhoneNumber: memberPhoneNumber,
+        useServiceCharge: useServiceCharge,
+        editingOpenBillId: transactionId,
+        openBillBaselineQuantities: Map.unmodifiable({
+          for (final item in items) item.selectionKey: item.quantity,
+        }),
+        openBillBaselineQuantitiesByProductId: Map.unmodifiable(
+          baselineQuantitiesByProductId,
+        ),
       ),
     );
   }

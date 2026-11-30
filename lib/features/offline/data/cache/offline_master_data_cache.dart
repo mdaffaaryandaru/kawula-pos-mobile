@@ -6,6 +6,7 @@ import 'package:kawula_pos/features/offline/data/database/app_database.dart';
 import 'package:kawula_pos/features/offline/data/database/daos/cached_records_dao.dart';
 import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_cache_status.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 
 class OfflineMasterDataCache implements OfflineNetworkStatusController {
@@ -79,6 +80,98 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
   }
 
   bool get isScoped => _userId != null && _outletId != null && _role != null;
+  bool get isUserRoleScoped => _userId != null && _role != null;
+
+  OfflineMasterDataCache? forOutlet(String outletId) {
+    final dao = _dao;
+    final userId = _userId;
+    final role = _role;
+    final connectivityState = _connectivityState;
+    if (dao == null ||
+        userId == null ||
+        role == null ||
+        connectivityState == null ||
+        outletId.trim().isEmpty) {
+      return null;
+    }
+    return OfflineMasterDataCache._(
+      dao,
+      userId,
+      outletId,
+      role,
+      connectivityState,
+    );
+  }
+
+  Future<void> saveShared({
+    required String cacheType,
+    required String dataKey,
+    required Object? payload,
+  }) async {
+    final dao = _dao;
+    final userId = _userId;
+    final role = _role;
+    if (dao == null || userId == null || role == null) {
+      throw StateError('Cache master data harus dibatasi ke akun dan role.');
+    }
+    await dao.saveCache(
+      cacheType: cacheType,
+      cacheKey: jsonEncode([userId, role, 'global', dataKey]),
+      payload: payload,
+    );
+  }
+
+  Future<Object?> readShared({
+    required String cacheType,
+    required String dataKey,
+  }) async {
+    final record = await readSharedRecord(
+      cacheType: cacheType,
+      dataKey: dataKey,
+    );
+    return record == null ? null : jsonDecode(record.payloadJson);
+  }
+
+  Future<CachedRecord?> readSharedRecord({
+    required String cacheType,
+    required String dataKey,
+  }) async {
+    final dao = _dao;
+    final userId = _userId;
+    final role = _role;
+    if (dao == null || userId == null || role == null) return null;
+    return dao.getCache(
+      cacheType,
+      jsonEncode([userId, role, 'global', dataKey]),
+    );
+  }
+
+  Future<OfflineSalesCacheStatus> getOfflineSalesCacheStatus() async {
+    if (!isUserRoleScoped) {
+      return const OfflineSalesCacheStatus(isReady: false);
+    }
+    const requiredEntries = <(String, String)>[
+      ('offline_sales_outlets', 'all'),
+      ('catalog_products', 'all'),
+      ('catalog_categories', 'all'),
+      ('checkout_payment_methods', 'active'),
+      ('checkout_settings', 'store'),
+    ];
+    final records = await Future.wait(
+      requiredEntries.map(
+        (entry) => readSharedRecord(cacheType: entry.$1, dataKey: entry.$2),
+      ),
+    );
+    final ready = records.every((record) => record != null);
+    if (!ready) return const OfflineSalesCacheStatus(isReady: false);
+    final lastUpdatedAt = records
+        .map((record) => record!.updatedAt)
+        .reduce(
+          (oldest, updatedAt) =>
+              updatedAt.isBefore(oldest) ? updatedAt : oldest,
+        );
+    return OfflineSalesCacheStatus(isReady: true, lastUpdatedAt: lastUpdatedAt);
+  }
 
   Future<void> saveOfflineSalesProfile({
     required String userId,
@@ -143,9 +236,7 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
     if (payload is! Map<String, dynamic> ||
         payload['id'] != userId ||
         payload['role'] is! String ||
-        !canUseOfflineSales(
-          UserRole.fromApiValue(payload['role'] as String),
-        ) ||
+        !canUseOfflineSales(UserRole.fromApiValue(payload['role'] as String)) ||
         (cacheRole != null && payload['role'] != cacheRole)) {
       return null;
     }
@@ -329,7 +420,7 @@ class OfflineMasterDataCache implements OfflineNetworkStatusController {
   CachedRecordsDao _requireDao() {
     final dao = _dao;
     if (dao == null) {
-      throw StateError('Database cache lokal tidak tersedia.');
+      throw StateError('Database cache offline tidak tersedia.');
     }
     return dao;
   }

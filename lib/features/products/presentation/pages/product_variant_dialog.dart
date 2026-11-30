@@ -7,16 +7,28 @@ import 'package:kawula_pos/features/products/presentation/pages/product_formatte
 
 Future<List<SelectedProductVariant>?> showProductVariantDialog(
   BuildContext context,
-  CatalogProduct product,
-) {
+  CatalogProduct product, {
+  List<SelectedProductVariant> initialSelections = const [],
+}) {
   final selectedByGroup = <String, Set<String>>{};
+  for (final group in product.variantGroups) {
+    final selected = initialSelections
+        .where((variant) => variant.groupName == group.name)
+        .map((variant) => variant.optionId ?? variant.optionName)
+        .toSet();
+    if (selected.isNotEmpty) selectedByGroup[group.name] = selected;
+  }
   final formKey = GlobalKey<FormState>();
 
   return showDialog<List<SelectedProductVariant>>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: Text(product.name),
+        title: Text(
+          initialSelections.isEmpty
+              ? product.name
+              : 'Ubah varian ${product.name}',
+        ),
         content: SizedBox(
           width: 420,
           child: Form(
@@ -158,7 +170,9 @@ Future<List<SelectedProductVariant>?> showProductVariantDialog(
               }
               Navigator.pop(dialogContext, selections);
             },
-            child: const Text('Tambahkan'),
+            child: Text(
+              initialSelections.isEmpty ? 'Tambahkan' : 'Simpan Varian',
+            ),
           ),
         ],
       ),

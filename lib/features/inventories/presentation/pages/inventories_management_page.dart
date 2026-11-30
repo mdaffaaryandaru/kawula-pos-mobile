@@ -224,12 +224,27 @@ class _InventoriesManagementPageState extends State<InventoriesManagementPage> {
           ),
         ),
         DataCell(
-          Text(
-            '${_formatQuantity(item.stock)} ${item.unit.abbreviation}',
-            style: TextStyle(
-              color: lowStock ? Theme.of(context).colorScheme.error : null,
-              fontWeight: lowStock ? FontWeight.w700 : null,
-            ),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${_formatQuantity(item.stock)} ${item.unit.abbreviation}',
+                style: TextStyle(
+                  color: lowStock ? Theme.of(context).colorScheme.error : null,
+                  fontWeight: lowStock ? FontWeight.w700 : null,
+                ),
+              ),
+              if (item.baseStock != null && item.baseStock! > 0)
+                Text(
+                  'patokan ${_formatQuantity(item.baseStock!)} ${item.unit.abbreviation}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
           ),
         ),
         DataCell(Text(item.unit.name)),
@@ -294,6 +309,7 @@ class _InventoriesManagementPageState extends State<InventoriesManagementPage> {
         category: draft.category,
         description: draft.description,
         buyPrice: draft.buyPrice,
+        baseStock: draft.baseStock,
         minStock: draft.minStock,
         maxStock: draft.maxStock,
         isActive: draft.isActive,
@@ -353,8 +369,17 @@ class _InventoriesManagementPageState extends State<InventoriesManagementPage> {
   }
 }
 
-String _formatQuantity(num value) =>
-    value == value.toInt() ? value.toInt().toString() : value.toString();
+String _formatQuantity(num value) {
+  final quantity = value == value.toInt()
+      ? value.toInt().toString()
+      : value.toString();
+  final parts = quantity.split('.');
+  final whole = parts.first.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => '.',
+  );
+  return parts.length == 1 ? whole : '$whole,${parts.last}';
+}
 
 String _currency(num value) {
   final digits = value.round().toString();

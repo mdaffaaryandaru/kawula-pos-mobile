@@ -16,11 +16,13 @@ class CatalogProductGrid extends StatelessWidget {
     required this.products,
     required this.contentKey,
     required this.onProductTap,
+    this.canAddProduct,
   });
 
   final List<CatalogProduct> products;
   final String contentKey;
   final ValueChanged<CatalogProduct> onProductTap;
+  final bool Function(CatalogProduct product)? canAddProduct;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +82,9 @@ class CatalogProductGrid extends StatelessWidget {
                 ),
                 child: _CatalogProductCard(
                   product: product,
+                  canPurchase:
+                      canAddProduct?.call(product) ??
+                      product.stockStatus == ProductStockStatus.available,
                   onTap: () => onProductTap(product),
                 ),
               );
@@ -92,9 +97,14 @@ class CatalogProductGrid extends StatelessWidget {
 }
 
 class _CatalogProductCard extends StatelessWidget {
-  const _CatalogProductCard({required this.product, required this.onTap});
+  const _CatalogProductCard({
+    required this.product,
+    required this.canPurchase,
+    required this.onTap,
+  });
 
   final CatalogProduct product;
+  final bool canPurchase;
   final VoidCallback onTap;
 
   @override
@@ -107,6 +117,7 @@ class _CatalogProductCard extends StatelessWidget {
       product: product,
       imageUri: imageUri?.toString(),
       discounted: discounted,
+      canPurchase: canPurchase,
       onTap: onTap,
     );
   }
@@ -117,12 +128,14 @@ class _AnimatedCatalogProductCard extends StatefulWidget {
     required this.product,
     required this.imageUri,
     required this.discounted,
+    required this.canPurchase,
     required this.onTap,
   });
 
   final CatalogProduct product;
   final String? imageUri;
   final bool discounted;
+  final bool canPurchase;
   final VoidCallback onTap;
 
   @override
@@ -138,7 +151,7 @@ class _AnimatedCatalogProductCardState
   Widget build(BuildContext context) {
     final product = widget.product;
     final stockStatus = product.stockStatus;
-    final canPurchase = stockStatus == ProductStockStatus.available;
+    final canPurchase = widget.canPurchase;
     final image = widget.imageUri == null
         ? ColoredBox(
             color: const Color(0xFFF0F4FA),

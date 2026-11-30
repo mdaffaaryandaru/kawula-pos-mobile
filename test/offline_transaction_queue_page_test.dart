@@ -100,6 +100,7 @@ void main() {
       shiftId: 'shift-1',
       transactionType: openBill ? 'open_bill' : 'sale',
       payload: {
+        'outlet_id': 'outlet-1',
         'items': [
           {
             'product_id': 'product-1',
@@ -207,12 +208,12 @@ void main() {
       ),
     );
 
-    expect(find.text('Antrean Offline'), findsOneWidget);
+    expect(find.text('Transaksi Offline'), findsOneWidget);
     expect(find.text('Menunggu: 1'), findsOneWidget);
-    expect(find.text('Sedang disinkronkan: 1'), findsOneWidget);
+    expect(find.text('Sedang dikirim: 1'), findsOneWidget);
     expect(find.text('Gagal: 1'), findsOneWidget);
     expect(find.textContaining('OFF-'), findsWidgets);
-    expect(find.text('Sinkronkan Antrean'), findsOneWidget);
+    expect(find.text('Kirim Transaksi'), findsOneWidget);
     expect(find.text('2'), findsWidgets);
   });
 
@@ -361,7 +362,7 @@ void main() {
   });
 
   test(
-    'counts unresolved transactions within owner, outlet, and shift scope',
+    'counts unresolved transactions across outlets within the owner shift',
     () async {
       await saveTransaction(localId: 'OFF-pending');
       await saveTransaction(
@@ -418,7 +419,7 @@ void main() {
         shiftId: 'shift-1',
       );
 
-      expect(count, 4);
+      expect(count, 5);
     },
   );
 
@@ -428,7 +429,7 @@ void main() {
     await saveTransaction();
     await pumpQueuePage(tester);
 
-    await tester.tap(find.text('Sinkronkan Antrean'));
+    await tester.tap(find.text('Kirim Transaksi'));
     await pumpAnimations(tester);
     expect(find.text('Antrean pengiriman data'), findsOneWidget);
     final syncFab = tester.widget<FloatingActionButton>(
@@ -442,7 +443,7 @@ void main() {
 
     expect(find.text('Antrean pengiriman data'), findsNothing);
     expect(tester.takeException(), isNull);
-    expect(find.text('Sinkronkan Antrean'), findsOneWidget);
+    expect(find.text('Kirim Transaksi'), findsOneWidget);
   });
 
   testWidgets('submits PIN once and safely closes the dialog', (tester) async {
@@ -466,10 +467,10 @@ void main() {
     await saveTransaction();
 
     await pumpQueuePage(tester, syncService: syncService);
-    await tester.tap(find.text('Sinkronkan Antrean'));
+    await tester.tap(find.text('Kirim Transaksi'));
     await pumpAnimations(tester);
     await tester.enterText(find.byType(TextField), '2468');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sinkronkan'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Kirim'));
     await pumpAnimations(tester);
 
     expect(repository.createTransactionCalls, 1);

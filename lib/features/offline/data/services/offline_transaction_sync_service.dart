@@ -72,10 +72,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
       );
     }
     if (_isSyncing) {
-      final queue = await _dao.getUnresolvedByOwnerAndOutlet(
-        ownerUserId: ownerUserId,
-        outletId: outletId,
-      );
+      final queue = await _dao.getUnresolvedByOwner(ownerUserId);
       return _summaryFor(
         queue,
         stopped: true,
@@ -89,10 +86,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
     String? stopReason;
 
     try {
-      var queue = await _dao.getUnresolvedByOwnerAndOutlet(
-        ownerUserId: ownerUserId,
-        outletId: outletId,
-      );
+      var queue = await _dao.getUnresolvedByOwner(ownerUserId);
       if (queue.isEmpty) {
         return _summaryFor(queue, stopped: false, stopReason: null);
       }
@@ -119,10 +113,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
         );
       }
 
-      queue = await _dao.getUnresolvedByOwnerAndOutlet(
-        ownerUserId: ownerUserId,
-        outletId: outletId,
-      );
+      queue = await _dao.getUnresolvedByOwner(ownerUserId);
       final needsReconciliation = queue
           .where(
             (transaction) =>
@@ -161,6 +152,16 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
               stopReason: 'Pengiriman data memerlukan shift aktif online pada outlet yang sedang dipakai. Shift asal transaksi tetap tersimpan sebagai riwayat.',
             );
           }
+          if (pendingRecords.any(
+            (record) => record.shiftId != activeShift.id,
+          )) {
+            return _summaryFor(
+              queue,
+              existingFailedCount: existingFailedCount,
+              stopped: true,
+              stopReason: 'Shift asal transaksi tidak lagi menjadi shift aktif. Transaksi tetap tersimpan dan tidak dikirim dengan shift pengganti.',
+            );
+          }
         } catch (error) {
           return _summaryFor(
             queue,
@@ -177,7 +178,8 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
           await _dao.updateTransactionStatus(
             localId: record.localId,
             status: OfflineTransactionStatus.failed,
-            lastError: 'Payload transaksi lokal tidak valid dan belum dikirim.',
+            lastError:
+                'Payload transaksi offline tidak valid dan belum dikirim.',
           );
           failedCount++;
           continue;
@@ -192,7 +194,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
             localId: record.localId,
             status: OfflineTransactionStatus.failed,
             lastError:
-                'Payload transaksi lokal tidak valid dan belum dikirim: ${error.message}',
+                'Payload transaksi offline tidak valid dan belum dikirim: ${error.message}',
           );
           failedCount++;
           continue;
@@ -234,10 +236,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
         }
       }
 
-      final remainingQueue = await _dao.getUnresolvedByOwnerAndOutlet(
-        ownerUserId: ownerUserId,
-        outletId: outletId,
-      );
+      final remainingQueue = await _dao.getUnresolvedByOwner(ownerUserId);
       return _summaryFor(
         remainingQueue,
         successCount: successCount,
@@ -424,7 +423,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
     final items = <CartItem>[];
     for (final rawItem in rawItems) {
       if (rawItem is! Map<String, dynamic>) {
-        throw const FormatException('Item transaksi lokal tidak valid.');
+        throw const FormatException('Item transaksi offline tidak valid.');
       }
       final productId = rawItem['product_id'];
       final quantity = rawItem['quantity'];
@@ -435,7 +434,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
           quantity <= 0 ||
           quantity != quantity.toInt()) {
         throw const FormatException(
-          'Rincian item transaksi lokal tidak valid.',
+          'Rincian item transaksi offline tidak valid.',
         );
       }
       final product = CatalogProduct(
@@ -453,7 +452,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
       final variantPayload = rawItem['selected_variants'];
       if (variantPayload != null && variantPayload is! List) {
         throw const FormatException(
-          'Daftar varian transaksi lokal tidak valid.',
+          'Daftar varian transaksi offline tidak valid.',
         );
       }
       if (variantPayload is List) {
@@ -464,7 +463,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
               (rawVariant['option_id'] != null &&
                   rawVariant['option_id'] is! String)) {
             throw const FormatException(
-              'Rincian varian transaksi lokal tidak valid.',
+              'Rincian varian transaksi offline tidak valid.',
             );
           }
           selectedVariants.add(
@@ -479,7 +478,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
       }
       if (rawItem['notes'] != null && rawItem['notes'] is! String) {
         throw const FormatException(
-          'Catatan item transaksi lokal tidak valid.',
+          'Catatan item transaksi offline tidak valid.',
         );
       }
 
@@ -502,37 +501,41 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
     final totalAmount = payload['total_amount'];
     final serviceCharge = payload['service_charge'];
     final paymentMethod = payload['payment_method'];
+    final payloadOutletId = payload['outlet_id'];
     if (totalAmount is! num ||
         !totalAmount.isFinite ||
         paymentMethod is! String ||
         paymentMethod.trim().isEmpty ||
+        payloadOutletId is! String ||
+        payloadOutletId.trim().isEmpty ||
+        payloadOutletId != transaction.outletId ||
         (serviceCharge != null &&
             (serviceCharge is! num || !serviceCharge.isFinite))) {
       throw const FormatException(
-        'Total, biaya layanan, atau metode pembayaran lokal tidak valid.',
+        'Total, biaya layanan, atau metode pembayaran offline tidak valid.',
       );
     }
 
     final isOpenBill = transaction.transactionType == 'open_bill';
     if (!isOpenBill && transaction.transactionType != 'sale') {
-      throw const FormatException('Jenis transaksi lokal tidak valid.');
+      throw const FormatException('Jenis transaksi offline tidak valid.');
     }
     if (isOpenBill != (paymentMethod.trim().toUpperCase() == 'OPEN_BILL')) {
       throw const FormatException(
-        'Jenis transaksi tidak sesuai metode pembayaran lokal.',
+        'Jenis transaksi tidak sesuai metode pembayaran offline.',
       );
     }
 
     final paidAmount = payload['paid_amount'];
     if ((!isOpenBill && paidAmount is! num) ||
         (paidAmount != null && (paidAmount is! num || !paidAmount.isFinite))) {
-      throw const FormatException('Nominal pembayaran lokal tidak valid.');
+      throw const FormatException('Nominal pembayaran offline tidak valid.');
     }
 
     for (final optionalField in ['member_id', 'table_number']) {
       if (payload[optionalField] != null && payload[optionalField] is! String) {
         throw FormatException(
-          'Data $optionalField transaksi lokal tidak valid.',
+          'Data $optionalField transaksi offline tidak valid.',
         );
       }
     }

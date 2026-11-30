@@ -37,6 +37,10 @@ import 'package:kawula_pos/features/payment_method/data/datasources/payment_meth
 import 'package:kawula_pos/features/payment_method/data/repositories/payment_methods_repository_impl.dart';
 import 'package:kawula_pos/features/product_units/data/datasources/product_units_remote_data_source.dart';
 import 'package:kawula_pos/features/product_units/data/repositories/product_units_repository_impl.dart';
+import 'package:kawula_pos/features/printer/data/datasources/print_bluetooth_thermal_data_source.dart';
+import 'package:kawula_pos/features/printer/data/repositories/secure_printer_selection_repository.dart';
+import 'package:kawula_pos/features/printer/data/services/bluetooth_printer_service.dart';
+import 'package:kawula_pos/features/printer/domain/services/printer_service.dart';
 import 'package:kawula_pos/features/products/data/datasources/catalog_remote_data_source.dart';
 import 'package:kawula_pos/features/products/data/datasources/product_management_remote_data_source.dart';
 import 'package:kawula_pos/features/products/data/repositories/catalog_repository_impl.dart';
@@ -77,6 +81,7 @@ class AppDependencies {
     this.offlineTransactionSyncService,
     required this.balancesRepository,
     required this.autoCloseSettingsProvider,
+    this.printerService,
   });
 
   factory AppDependencies.create() {
@@ -91,6 +96,12 @@ class AppDependencies {
     final offlineSalesModeController = OfflineSalesModeController();
     final remoteDataSource = AuthRemoteDataSource(client, apiBaseUrl);
     final localDataSource = AuthLocalDataSource(const FlutterSecureStorage());
+    final printerService = BluetoothPrinterService(
+      driver: PrintBluetoothThermalDataSource(),
+      selectionRepository: SecurePrinterSelectionRepository(
+        const FlutterSecureStorage(),
+      ),
+    );
     final authRepository = AuthRepositoryImpl(
       remoteDataSource,
       localDataSource,
@@ -244,6 +255,7 @@ class AppDependencies {
       offlineTransactionSyncService: offlineTransactionSyncService,
       balancesRepository: balancesRepository,
       autoCloseSettingsProvider: autoCloseSettingsProvider,
+      printerService: printerService,
     );
   }
 
@@ -259,6 +271,7 @@ class AppDependencies {
   final OfflineTransactionSync? offlineTransactionSyncService;
   final BalancesRepository balancesRepository;
   final AutoCloseSettingsProvider autoCloseSettingsProvider;
+  final PrinterService? printerService;
 
   Future<void> close() async {
     await database?.close();

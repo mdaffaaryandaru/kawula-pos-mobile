@@ -11,6 +11,7 @@ class CartLineItemCard extends StatelessWidget {
     required this.onDecrement,
     required this.onIncrement,
     required this.onEditNotes,
+    required this.onEditVariants,
   });
 
   final CartItem item;
@@ -18,6 +19,7 @@ class CartLineItemCard extends StatelessWidget {
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
   final VoidCallback onEditNotes;
+  final VoidCallback onEditVariants;
 
   @override
   Widget build(BuildContext context) => AnimatedSize(
@@ -117,19 +119,27 @@ class CartLineItemCard extends StatelessWidget {
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: onEditNotes,
-              icon: const Icon(Icons.edit_note_rounded, size: 19),
-              label: Text(
-                item.notes.isEmpty
-                    ? 'Tambah catatan'
-                    : 'Catatan: ${item.notes}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+          Wrap(
+            spacing: 4,
+            children: [
+              if (item.product.variantGroups.isNotEmpty)
+                TextButton.icon(
+                  onPressed: onEditVariants,
+                  icon: const Icon(Icons.tune_rounded, size: 19),
+                  label: const Text('Ubah varian'),
+                ),
+              TextButton.icon(
+                onPressed: onEditNotes,
+                icon: const Icon(Icons.edit_note_rounded, size: 19),
+                label: Text(
+                  item.notes.isEmpty
+                      ? 'Tambah catatan'
+                      : 'Catatan: ${item.notes}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

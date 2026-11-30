@@ -139,7 +139,7 @@ String _messageFromText(String message) {
       normalized.contains('databaseexception') ||
       normalized.contains('sqlstate') ||
       normalized.contains('pdoexception')) {
-    return 'Data lokal tidak dapat diakses. Silakan coba lagi.';
+    return 'Data offline tidak dapat diakses. Silakan coba lagi.';
   }
   if (normalized.contains('formatexception')) {
     return 'Data yang diterima tidak valid. Muat ulang lalu coba lagi.';

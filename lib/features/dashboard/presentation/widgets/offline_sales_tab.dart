@@ -64,6 +64,7 @@ class OfflineSalesTab extends StatelessWidget {
     final scope = offlineSalesRepositoryFactory.createScope(
       user: admin,
       shift: shift,
+      outletsRepository: outletsRepository,
     );
     final networkStatus = scope.networkStatus;
     final offlineTransactionSyncService = this.offlineTransactionSyncService;
@@ -78,9 +79,7 @@ class OfflineSalesTab extends StatelessWidget {
         shift.id,
       )),
       providers: [
-        BlocProvider(
-          create: (_) => CatalogCubit(scope.catalogRepository)..load(),
-        ),
+        BlocProvider(create: (_) => CatalogCubit(scope.catalogRepository)),
         BlocProvider(
           create: (_) => CartCubit(
             defaultOutletId: shift.outletId,
@@ -99,7 +98,7 @@ class OfflineSalesTab extends StatelessWidget {
         autoCloseSettingsProvider: autoCloseSettingsProvider,
         offlineNetworkStatusController: networkStatus,
         salesModeController: scope.salesModeController,
-        outletsRepository: outletsRepository,
+        outletsRepository: scope.outletsRepository,
         onOpenOfflineReconciliation:
             admin.userRole == UserRole.admin &&
                 offlineTransactionReconciliation != null &&
@@ -143,7 +142,9 @@ class OfflineSalesTab extends StatelessWidget {
             user: admin,
             mode: ShiftDialogMode.closing,
             loadUnresolvedOfflineTransactionCount:
-                canUseOfflineSales(admin.userRole) ? _loadUnresolvedCount : null,
+                canUseOfflineSales(admin.userRole)
+                ? _loadUnresolvedCount
+                : null,
             onOpenOfflineQueue:
                 canUseOfflineSales(admin.userRole) &&
                     offlineTransactionSyncService != null
@@ -303,7 +304,7 @@ class OfflineSalesTab extends StatelessWidget {
             const Icon(Icons.cloud_off_outlined, size: 48),
             const SizedBox(height: 16),
             Text(
-              'Shift aktif tidak tersedia secara lokal.',
+              'Shift aktif tidak tersedia secara offline.',
               style: Theme.of(context).textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),

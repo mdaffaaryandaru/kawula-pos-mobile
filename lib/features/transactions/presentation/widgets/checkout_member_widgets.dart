@@ -12,10 +12,16 @@ class CartMemberSelector extends StatefulWidget {
     required this.repository,
     required this.selectedMember,
     required this.onChanged,
+    this.preservedMemberId,
+    this.preservedMemberName = '',
+    this.preservedMemberPhoneNumber = '',
   });
 
   final CheckoutRepository repository;
   final Member? selectedMember;
+  final String? preservedMemberId;
+  final String preservedMemberName;
+  final String preservedMemberPhoneNumber;
   final ValueChanged<Member?> onChanged;
 
   @override
@@ -35,7 +41,8 @@ class _CartMemberSelectorState extends State<CartMemberSelector> {
   @override
   void didUpdateWidget(CartMemberSelector oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedMember?.id != widget.selectedMember?.id) {
+    if ((oldWidget.selectedMember?.id ?? oldWidget.preservedMemberId) !=
+        (widget.selectedMember?.id ?? widget.preservedMemberId)) {
       _searchTimer?.cancel();
       _searchGeneration++;
       _searchController.clear();
@@ -57,6 +64,8 @@ class _CartMemberSelectorState extends State<CartMemberSelector> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final member = widget.selectedMember;
+    final hasPreservedMember =
+        member == null && widget.preservedMemberId?.isNotEmpty == true;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -99,6 +108,20 @@ class _CartMemberSelectorState extends State<CartMemberSelector> {
                 'Reward perlu diberikan atau diterapkan manual.',
                 style: theme.textTheme.bodySmall,
               ),
+            ] else if (hasPreservedMember) ...[
+              InputChip(
+                avatar: const Icon(Icons.person_outline),
+                label: Text(
+                  '${widget.preservedMemberName.isEmpty ? 'Member Open Bill' : widget.preservedMemberName}'
+                  '${widget.preservedMemberPhoneNumber.isEmpty ? '' : ' · ${widget.preservedMemberPhoneNumber}'}',
+                ),
+                deleteButtonTooltipMessage: 'Hapus member',
+                onDeleted: _isClaimingReward ? null : () => _clearSelection(),
+              ),
+              Text(
+                'Member dari Open Bill dipertahankan. Hapus pilihan untuk mencari member lain.',
+                style: theme.textTheme.bodySmall,
+              ),
             ] else
               TextField(
                 key: const ValueKey('cart-member-search'),
@@ -127,7 +150,9 @@ class _CartMemberSelectorState extends State<CartMemberSelector> {
                 ),
                 onChanged: _onSearchChanged,
               ),
-            if (member == null && _searchController.text.trim().length < 2)
+            if (member == null &&
+                !hasPreservedMember &&
+                _searchController.text.trim().length < 2)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text('Masukkan minimal 2 karakter untuk mencari.'),
@@ -167,6 +192,7 @@ class _CartMemberSelectorState extends State<CartMemberSelector> {
                 ),
               )
             else if (member == null &&
+                !hasPreservedMember &&
                 _searchController.text.trim().length >= 2 &&
                 !_isSearching &&
                 _searchError == null)
@@ -220,7 +246,9 @@ class _CartMemberSelectorState extends State<CartMemberSelector> {
     _searchTimer?.cancel();
     final query = value.trim();
     final generation = ++_searchGeneration;
-    if (widget.selectedMember != null) widget.onChanged(null);
+    if (widget.selectedMember != null || widget.preservedMemberId != null) {
+      widget.onChanged(null);
+    }
     setState(() {
       _results = const [];
       _searchError = null;
@@ -305,9 +333,7 @@ class _CartMemberSelectorState extends State<CartMemberSelector> {
       setState(() => _isClaimingReward = false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(userFacingErrorMessage(error))),
-        );
+        ..showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
     }
   }
 }

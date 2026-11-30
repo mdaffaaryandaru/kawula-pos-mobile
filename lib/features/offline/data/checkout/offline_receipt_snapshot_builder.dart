@@ -1,7 +1,6 @@
 import 'package:kawula_pos/features/auth/domain/entities/auth_user.dart';
 import 'package:kawula_pos/features/offline/data/checkout/offline_checkout_validator.dart';
 import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
-import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 
 class OfflineReceiptSnapshotBuilder {
   const OfflineReceiptSnapshotBuilder();
@@ -9,7 +8,6 @@ class OfflineReceiptSnapshotBuilder {
   Map<String, Object?> build({
     required OfflineCheckoutValidationResult checkout,
     required AuthUser user,
-    required ActiveShift shift,
     required String localId,
     required String syncMarker,
     required OfflineTransactionStatus status,
@@ -29,7 +27,7 @@ class OfflineReceiptSnapshotBuilder {
       'address': settings.address,
       'logo_url': settings.logoUrl,
       'outlet_id': checkout.outletId,
-      'outlet_name': shift.outletName ?? '',
+      'outlet_name': checkout.outletName,
       'cashier_id': user.id,
       'cashier_name': user.name,
       'created_at_local': createdAt.toIso8601String(),

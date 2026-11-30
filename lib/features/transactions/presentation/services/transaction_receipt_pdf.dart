@@ -84,7 +84,7 @@ pw.Document buildTransactionReceiptPdf(
                 : receipt.isOffline
                 ? receipt.isReconciliation
                       ? 'STATUS SERVER BELUM DIPASTIKAN'
-                      : 'BELUM TERSINKRON'
+                      : 'BELUM TERKIRIM'
                 : 'STRUK PEMBAYARAN',
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
           ),
@@ -145,7 +145,7 @@ pw.Document buildTransactionReceiptPdf(
             'Status',
             receipt.isReconciliation
                 ? 'Status server belum dapat dipastikan'
-                : 'BELUM TERSINKRON',
+                : 'BELUM TERKIRIM',
           )
         else if (receipt.isPending)
           _receiptPdfRow('Status', 'Belum lunas')

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:kawula_pos/features/inventories/domain/entities/inventory_item.dart';
 import 'package:kawula_pos/features/product_units/domain/entities/product_unit.dart';
 
+const _bulkUnits = {'mg', 'g', 'kg', 'ml', 'l'};
+
 class InventoryFormDialog extends StatefulWidget {
   const InventoryFormDialog({super.key, required this.units, this.item});
 
@@ -23,6 +25,7 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
   late final TextEditingController _category;
   late final TextEditingController _description;
   late final TextEditingController _buyPrice;
+  late final TextEditingController _baseStock;
   late final TextEditingController _minStock;
   late final TextEditingController _maxStock;
   late String? _unitId;
@@ -37,6 +40,9 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
     _category = TextEditingController(text: item?.category ?? '');
     _description = TextEditingController(text: item?.description ?? '');
     _buyPrice = TextEditingController(text: item?.buyPrice.toString() ?? '0');
+    _baseStock = TextEditingController(
+      text: (item == null ? 0 : item.baseStock ?? item.stock).toString(),
+    );
     _minStock = TextEditingController(text: item?.minStock.toString() ?? '0');
     _maxStock = TextEditingController(text: item?.maxStock?.toString() ?? '');
     _unitId = widget.units.any((unit) => unit.id == item?.unit.id)
@@ -52,6 +58,7 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
     _category.dispose();
     _description.dispose();
     _buyPrice.dispose();
+    _baseStock.dispose();
     _minStock.dispose();
     _maxStock.dispose();
     super.dispose();
@@ -123,6 +130,17 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
                     ),
                     const SizedBox(height: 12),
                     _numberField(_buyPrice, label: 'Harga beli'),
+                    if (_isBulkUnit) ...[
+                      const SizedBox(height: 12),
+                      _numberField(
+                        _baseStock,
+                        label: 'Stok Patokan (HPP)',
+                        optional: true,
+                        allowNegative: true,
+                        helperText:
+                            'Pembagi harga beli untuk HPP. Stok aktual boleh naik/turun tanpa mengubah HPP. Kosongkan untuk mengikuti stok awal.',
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -189,13 +207,22 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
     required String label,
     bool optional = false,
     bool enabled = true,
+    bool allowNegative = false,
+    String? helperText,
   }) {
     return TextFormField(
       controller: controller,
       enabled: enabled,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-      decoration: InputDecoration(labelText: label),
+      keyboardType: TextInputType.numberWithOptions(
+        decimal: true,
+        signed: allowNegative,
+      ),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(
+          RegExp(allowNegative ? r'[0-9.-]' : r'[0-9.]'),
+        ),
+      ],
+      decoration: InputDecoration(labelText: label, helperText: helperText),
       validator: (value) {
         final raw = value?.trim() ?? '';
         if (optional && raw.isEmpty) return null;
@@ -208,6 +235,16 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    final rawBaseStock = _baseStock.text.trim();
+    final baseStock = rawBaseStock.isEmpty ? 0 : num.tryParse(rawBaseStock);
+    if (baseStock == null || baseStock < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Stok patokan harus berupa angka 0 atau lebih.'),
+        ),
+      );
+      return;
+    }
     Navigator.pop(
       context,
       InventoryDraft(
@@ -217,6 +254,7 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
         category: _category.text.trim(),
         description: _description.text.trim(),
         buyPrice: num.parse(_buyPrice.text.trim()),
+        baseStock: baseStock,
         minStock: num.parse(_minStock.text.trim()),
         maxStock: _maxStock.text.trim().isEmpty
             ? null
@@ -224,6 +262,14 @@ class _InventoryFormDialogState extends State<InventoryFormDialog> {
         isActive: _isActive,
       ),
     );
+  }
+
+  bool get _isBulkUnit {
+    final selectedUnit = widget.units
+        .where((unit) => unit.id == _unitId)
+        .firstOrNull;
+    return selectedUnit != null &&
+        _bulkUnits.contains(selectedUnit.abbreviation.trim().toLowerCase());
   }
 }
 
@@ -235,6 +281,7 @@ class InventoryDraft {
     required this.category,
     required this.description,
     required this.buyPrice,
+    required this.baseStock,
     required this.minStock,
     required this.maxStock,
     required this.isActive,
@@ -246,6 +293,7 @@ class InventoryDraft {
   final String category;
   final String description;
   final num buyPrice;
+  final num baseStock;
   final num minStock;
   final num? maxStock;
   final bool isActive;

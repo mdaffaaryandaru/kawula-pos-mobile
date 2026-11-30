@@ -39,11 +39,16 @@ class OfflineTransactionQueueRepositoryImpl
     required String ownerUserId,
     required String outletId,
     required String shiftId,
-  }) async => (await _dao.getUnresolvedTransactions(
-    ownerUserId: ownerUserId,
-    outletId: outletId,
-    shiftId: shiftId,
-  )).length;
+  }) async {
+    if (outletId.trim().isEmpty) {
+      throw ArgumentError.value(outletId, 'outletId', 'Outlet wajib ditentukan.');
+    }
+    // A single shift may own transactions recorded against multiple outlets.
+    return (await _dao.getUnresolvedTransactionsByShift(
+      ownerUserId: ownerUserId,
+      shiftId: shiftId,
+    )).length;
+  }
 
   @override
   Future<List<OfflineTransactionResolutionAudit>> getResolutionAudit(

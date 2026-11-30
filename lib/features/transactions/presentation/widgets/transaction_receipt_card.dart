@@ -62,7 +62,7 @@ class TransactionReceiptCard extends StatelessWidget {
               receipt.isOffline
                   ? receipt.isReconciliation
                         ? 'STATUS SERVER BELUM DIPASTIKAN'
-                        : 'BELUM TERSINKRON'
+                        : 'BELUM TERKIRIM'
                   : receipt.isPending
                   ? 'OPEN BILL · BELUM LUNAS'
                   : 'STRUK PEMBAYARAN',
@@ -184,7 +184,7 @@ class TransactionReceiptCard extends StatelessWidget {
                 label: 'Status',
                 value: receipt.isReconciliation
                     ? 'Status server belum dapat dipastikan'
-                    : 'BELUM TERSINKRON',
+                    : 'BELUM TERKIRIM',
               )
             else if (!showPaymentStatus && receipt.isPending)
               const _ReceiptInfoRow(label: 'Status', value: 'Belum lunas'),

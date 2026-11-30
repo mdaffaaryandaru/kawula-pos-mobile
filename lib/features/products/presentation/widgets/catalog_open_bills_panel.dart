@@ -2,13 +2,21 @@
 import 'package:flutter/material.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
+import 'package:kawula_pos/features/transactions/presentation/services/order_ticket_pdf.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/open_bill_dialogs.dart';
 import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 
 class CatalogOpenBillsSection extends StatefulWidget {
-  const CatalogOpenBillsSection({super.key, required this.checkoutRepository});
+  const CatalogOpenBillsSection({
+    super.key,
+    required this.checkoutRepository,
+    required this.onEditOpenBill,
+    required this.canUseServerActions,
+  });
 
   final CheckoutRepository checkoutRepository;
+  final Future<void> Function(TransactionRecord transaction) onEditOpenBill;
+  final bool Function() canUseServerActions;
 
   @override
   State<CatalogOpenBillsSection> createState() =>
@@ -18,7 +26,21 @@ class CatalogOpenBillsSection extends StatefulWidget {
 class CatalogOpenBillsSectionState extends State<CatalogOpenBillsSection> {
   List<TransactionRecord> _openBills = const [];
   bool _isLoading = false;
+  bool _isActing = false;
   String? _errorMessage;
+
+  int? orderNumberForTable(
+    String tableNumber, {
+    String? replacingTransactionId,
+  }) {
+    if (tableNumber.trim().isEmpty) return 1;
+    if (_isLoading || _errorMessage != null) return null;
+    return nextOpenBillOrderNumber(
+      activeOpenBills: _openBills,
+      tableNumber: tableNumber,
+      replacingTransactionId: replacingTransactionId,
+    );
+  }
 
   @override
   void initState() {
@@ -50,32 +72,69 @@ class CatalogOpenBillsSectionState extends State<CatalogOpenBillsSection> {
   }
 
   Future<void> _showOpenBills() async {
+    if (_isActing || _isLoading) return;
     await reload();
     if (!mounted) return;
     if (_errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_errorMessage!)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_errorMessage!)));
       return;
     }
     if (_openBills.isEmpty) return;
 
-    final transaction = await showOpenBillsDialog(context, _openBills);
-    if (transaction == null || !mounted) return;
+    final selection = await showOpenBillsDialog(
+      context,
+      _openBills,
+      canUseServerActions: widget.canUseServerActions(),
+    );
+    if (selection == null || !mounted) return;
+    final transaction = selection.transaction;
     if (transaction.id.startsWith('OFF-')) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Open Bill lokal belum dapat dilunasi, dibatalkan, atau diproses melalui server.',
+            'Open Bill offline belum dapat dilunasi, dibatalkan, atau diproses melalui server.',
           ),
         ),
       );
       return;
     }
-    await _settleOpenBill(transaction);
+    if (!widget.canUseServerActions()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tindakan Open Bill server hanya tersedia saat jaringan online dan Mode Penjualan bukan offline.',
+          ),
+        ),
+      );
+      return;
+    }
+    switch (selection.action) {
+      case OpenBillAction.edit:
+        await _runAction(() => widget.onEditOpenBill(transaction));
+        break;
+      case OpenBillAction.pay:
+        await _settleOpenBill(transaction);
+        break;
+      case OpenBillAction.cancel:
+        await _cancelOpenBill(transaction);
+        break;
+    }
   }
 
   Future<void> _settleOpenBill(TransactionRecord transaction) async {
+    if (_isActing) return;
+    if (!widget.canUseServerActions()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pembayaran Open Bill server memerlukan jaringan online.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() => _isActing = true);
     try {
       final methods = (await widget.checkoutRepository.getPaymentMethods())
           .where((method) => !method.isOpenBill)
@@ -120,16 +179,87 @@ class CatalogOpenBillsSectionState extends State<CatalogOpenBillsSection> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(
-            SnackBar(content: Text(userFacingErrorMessage(error))),
+          .showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
+    } finally {
+      if (mounted) setState(() => _isActing = false);
+    }
+  }
+
+  Future<void> _cancelOpenBill(TransactionRecord transaction) async {
+    if (_isActing) return;
+    final confirmed = await showCancelOpenBillConfirmation(
+      context,
+      transaction,
+    );
+    if (!confirmed || !mounted) return;
+    if (!widget.canUseServerActions()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pembatalan Open Bill server memerlukan jaringan online.',
+          ),
+        ),
+      );
+      return;
+    }
+    await _runAction(() async {
+      try {
+        final cancelled = await widget.checkoutRepository.cancelTransaction(
+          transactionId: transaction.id,
+          reason: 'Dibatalkan dari halaman kasir',
+        );
+        if (cancelled.status.toLowerCase() != 'cancelled') {
+          throw StateError('Server belum mengonfirmasi pembatalan Open Bill.');
+        }
+        await reload();
+        if (!mounted) return;
+        if (_errorMessage != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Open Bill berhasil dibatalkan, tetapi daftar gagal diperbarui. '
+                '${_errorMessage!}',
+              ),
+            ),
           );
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Open Bill berhasil dibatalkan.')),
+        );
+      } catch (error) {
+        await reload();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Open Bill tidak dapat dibatalkan: '
+              '${userFacingErrorMessage(error)}',
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _runAction(Future<void> Function() action) async {
+    if (_isActing) return;
+    setState(() => _isActing = true);
+    try {
+      await action();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
+    } finally {
+      if (mounted) setState(() => _isActing = false);
     }
   }
 
   @override
   Widget build(BuildContext context) => CatalogOpenBillsPanel(
     billCount: _openBills.length,
-    isLoading: _isLoading,
+    isLoading: _isLoading || _isActing,
     errorMessage: _errorMessage,
     onRetry: reload,
     onViewBills: _showOpenBills,

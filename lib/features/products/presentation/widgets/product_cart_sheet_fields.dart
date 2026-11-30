@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_cache_status.dart';
 import 'package:kawula_pos/features/outlets/domain/entities/outlet.dart';
 import 'package:kawula_pos/features/outlets/presentation/bloc/outlets_state.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
@@ -10,16 +11,15 @@ class CartOutletAndTableFields extends StatelessWidget {
     required this.selectedOutletId,
     required this.activeOutlets,
     required this.selectedOutlet,
-    required this.shiftOutlet,
     required this.shiftOutletId,
     required this.shiftOutletName,
     required this.outletState,
     required this.isOfflineSales,
+    required this.offlineCacheReady,
+    required this.offlineCacheStatus,
+    required this.offlineCacheError,
     required this.isOutletValid,
-    required this.modeChangedWithOtherOutlet,
-    required this.canUseShiftSnapshot,
     required this.onOutletChanged,
-    required this.onResetOutlet,
     required this.onRetryOutlets,
     required this.tableNumber,
     required this.onTableNumberChanged,
@@ -28,16 +28,15 @@ class CartOutletAndTableFields extends StatelessWidget {
   final String? selectedOutletId;
   final List<Outlet> activeOutlets;
   final Outlet? selectedOutlet;
-  final Outlet? shiftOutlet;
   final String? shiftOutletId;
   final String shiftOutletName;
   final OutletsState outletState;
   final bool isOfflineSales;
+  final bool offlineCacheReady;
+  final OfflineSalesCacheStatus? offlineCacheStatus;
+  final String? offlineCacheError;
   final bool isOutletValid;
-  final bool modeChangedWithOtherOutlet;
-  final bool canUseShiftSnapshot;
   final ValueChanged<String> onOutletChanged;
-  final VoidCallback onResetOutlet;
   final Future<void> Function()? onRetryOutlets;
   final String tableNumber;
   final ValueChanged<String> onTableNumberChanged;
@@ -53,16 +52,15 @@ class CartOutletAndTableFields extends StatelessWidget {
             selectedOutletId: selectedOutletId,
             activeOutlets: activeOutlets,
             selectedOutlet: selectedOutlet,
-            shiftOutlet: shiftOutlet,
             shiftOutletId: shiftOutletId,
             shiftOutletName: shiftOutletName,
             outletState: outletState,
             isOfflineSales: isOfflineSales,
+            offlineCacheReady: offlineCacheReady,
+            offlineCacheStatus: offlineCacheStatus,
+            offlineCacheError: offlineCacheError,
             isOutletValid: isOutletValid,
-            modeChangedWithOtherOutlet: modeChangedWithOtherOutlet,
-            canUseShiftSnapshot: canUseShiftSnapshot,
             onOutletChanged: onOutletChanged,
-            onResetOutlet: onResetOutlet,
             onRetryOutlets: onRetryOutlets,
           ),
         ),
@@ -242,32 +240,30 @@ class _OutletFieldSection extends StatelessWidget {
     required this.selectedOutletId,
     required this.activeOutlets,
     required this.selectedOutlet,
-    required this.shiftOutlet,
     required this.shiftOutletId,
     required this.shiftOutletName,
     required this.outletState,
     required this.isOfflineSales,
+    required this.offlineCacheReady,
+    required this.offlineCacheStatus,
+    required this.offlineCacheError,
     required this.isOutletValid,
-    required this.modeChangedWithOtherOutlet,
-    required this.canUseShiftSnapshot,
     required this.onOutletChanged,
-    required this.onResetOutlet,
     required this.onRetryOutlets,
   });
 
   final String? selectedOutletId;
   final List<Outlet> activeOutlets;
   final Outlet? selectedOutlet;
-  final Outlet? shiftOutlet;
   final String? shiftOutletId;
   final String shiftOutletName;
   final OutletsState outletState;
   final bool isOfflineSales;
+  final bool offlineCacheReady;
+  final OfflineSalesCacheStatus? offlineCacheStatus;
+  final String? offlineCacheError;
   final bool isOutletValid;
-  final bool modeChangedWithOtherOutlet;
-  final bool canUseShiftSnapshot;
   final ValueChanged<String> onOutletChanged;
-  final VoidCallback onResetOutlet;
   final Future<void> Function()? onRetryOutlets;
 
   @override
@@ -278,43 +274,11 @@ class _OutletFieldSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         outletField,
-        if (modeChangedWithOtherOutlet) ...[
-          const SizedBox(height: 8),
-          _OutletMessage(
-            message: 'Mode penjualan berubah. Penjualan lokal harus menggunakan outlet shift aktif.',
-            isError: true,
-            action: TextButton(
-              onPressed: onResetOutlet,
-              child: const Text('Gunakan outlet shift'),
-            ),
-          ),
-        ] else if (isOfflineSales) ...[
-          const SizedBox(height: 8),
-          _OutletMessage(
-            message: 'Penjualan offline mengikuti outlet shift aktif.',
-            isError: !isOutletValid,
-          ),
-        ] else if (!isOutletValid) ...[
+        if (!isOfflineSales && !isOutletValid) ...[
           const SizedBox(height: 8),
           const _OutletMessage(
             message: 'Pilih outlet aktif sebelum melanjutkan checkout.',
             isError: true,
-          ),
-        ],
-        if (outletState is OutletsLoaded &&
-            shiftOutletId != null &&
-            shiftOutlet == null) ...[
-          const SizedBox(height: 4),
-          const _OutletMessage(
-            message: 'Outlet shift tidak tersedia atau sudah tidak aktif. Pilih outlet aktif untuk transaksi online.',
-            isError: true,
-          ),
-        ],
-        if (canUseShiftSnapshot) ...[
-          const SizedBox(height: 4),
-          const _OutletMessage(
-            message: 'Daftar outlet tidak dapat dimuat. Transaksi offline mengikuti outlet pada shift tersimpan.',
-            isError: false,
           ),
         ],
       ],
@@ -336,15 +300,9 @@ class _OutletFieldSection extends StatelessWidget {
           InputDecorator(
             decoration: InputDecoration(
               labelText: 'Outlet',
-              errorText: canUseShiftSnapshot ? null : failure.message,
+              errorText: failure.message,
             ),
-            child: Text(
-              canUseShiftSnapshot
-                  ? (shiftOutletName.isNotEmpty
-                        ? shiftOutletName
-                        : shiftOutletId ?? 'Outlet shift tidak tersedia')
-                  : 'Outlet belum dapat diverifikasi',
-            ),
+            child: const Text('Outlet belum dapat diverifikasi'),
           ),
           if (onRetryOutlets != null)
             Align(
@@ -365,19 +323,6 @@ class _OutletFieldSection extends StatelessWidget {
           errorText: 'Tidak ada outlet aktif.',
         ),
         child: Text('Outlet tidak tersedia'),
-      );
-    }
-    if (isOfflineSales && shiftOutlet == null) {
-      return InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'Outlet',
-          errorText: 'Outlet shift tidak tersedia atau sudah tidak aktif.',
-        ),
-        child: Text(
-          shiftOutletName.isNotEmpty
-              ? shiftOutletName
-              : shiftOutletId ?? 'Outlet tidak tersedia',
-        ),
       );
     }
     return DropdownButtonFormField<String>(
@@ -401,7 +346,7 @@ class _OutletFieldSection extends StatelessWidget {
           ),
       ],
       isExpanded: true,
-      onChanged: isOfflineSales
+      onChanged: isOfflineSales && !offlineCacheReady
           ? null
           : (outletId) {
               if (outletId != null) onOutletChanged(outletId);
@@ -411,15 +356,10 @@ class _OutletFieldSection extends StatelessWidget {
 }
 
 class _OutletMessage extends StatelessWidget {
-  const _OutletMessage({
-    required this.message,
-    required this.isError,
-    this.action,
-  });
+  const _OutletMessage({required this.message, required this.isError});
 
   final String message;
   final bool isError;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -435,7 +375,6 @@ class _OutletMessage extends StatelessWidget {
         Expanded(
           child: Text(message, style: Theme.of(context).textTheme.bodySmall),
         ),
-        ?action,
       ],
     ),
   );

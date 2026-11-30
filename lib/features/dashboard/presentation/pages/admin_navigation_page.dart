@@ -278,6 +278,8 @@ class _AdminNavigationPageState extends State<AdminNavigationPage>
                   AdminTransactionReportPage(
                     checkoutRepository: widget.checkoutRepository,
                     balancesRepository: widget.balancesRepository,
+                    outletsRepository:
+                        widget.adminDependencies.outletsRepository,
                   ),
                 ),
               ),
@@ -385,8 +387,7 @@ class _AdminNavigationPageState extends State<AdminNavigationPage>
           shiftId: state.shift.id,
           queueRepository: widget.offlineTransactionQueueRepository,
           syncService: syncService,
-          offlineNetworkStatusController:
-              widget.offlineNetworkStatusController,
+          offlineNetworkStatusController: widget.offlineNetworkStatusController,
         ),
       ),
     );

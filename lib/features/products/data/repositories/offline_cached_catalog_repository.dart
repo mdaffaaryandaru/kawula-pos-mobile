@@ -25,8 +25,8 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
   Future<List<CatalogProduct>> getProducts() => runWithNetworkCache(
     request: () async {
       final products = await _delegate.getProducts();
-      if (_cache.isScoped) {
-        await _cache.save(
+      if (_cache.isUserRoleScoped) {
+        await _cache.saveShared(
           cacheType: 'catalog_products',
           dataKey: 'all',
           payload: products
@@ -39,7 +39,7 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
       return _applyOfflineStockEstimate(products);
     },
     readCache: () async {
-      final cached = await _cache.read(
+      final cached = await _cache.readShared(
         cacheType: 'catalog_products',
         dataKey: 'all',
       );
@@ -69,8 +69,8 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
   Future<List<ProductCategory>> getCategories() => runWithNetworkCache(
     request: () async {
       final categories = await _delegate.getCategories();
-      if (_cache.isScoped) {
-        await _cache.save(
+      if (_cache.isUserRoleScoped) {
+        await _cache.saveShared(
           cacheType: 'catalog_categories',
           dataKey: 'all',
           payload: categories
@@ -87,7 +87,7 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
       return categories;
     },
     readCache: () async {
-      final cached = await _cache.read(
+      final cached = await _cache.readShared(
         cacheType: 'catalog_categories',
         dataKey: 'all',
       );
@@ -117,14 +117,12 @@ class OfflineCachedCatalogRepository implements CatalogRepository {
   ) async {
     final dao = offlineTransactionsDao;
     final ownerUserId = _cache.userId;
-    final outletId = _cache.outletId;
-    if (dao == null || ownerUserId == null || outletId == null) {
+    if (dao == null || ownerUserId == null) {
       return products;
     }
 
-    final unresolvedSales = await dao.getUnresolvedSales(
+    final unresolvedSales = await dao.getUnresolvedSalesByOwner(
       ownerUserId: ownerUserId,
-      outletId: outletId,
     );
     if (unresolvedSales.isEmpty) return products;
 

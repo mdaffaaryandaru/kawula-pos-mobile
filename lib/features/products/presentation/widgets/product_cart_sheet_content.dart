@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_cache_status.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/outlets/domain/entities/outlet.dart';
 import 'package:kawula_pos/features/outlets/presentation/bloc/outlets_cubit.dart';
 import 'package:kawula_pos/features/outlets/presentation/bloc/outlets_state.dart';
+import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/cart_cubit.dart';
 import 'package:kawula_pos/features/products/presentation/bloc/cart_state.dart';
 import 'package:kawula_pos/features/products/presentation/pages/product_formatters.dart';
@@ -22,25 +24,36 @@ class ProductCartSheetContent extends StatelessWidget {
     required this.checkoutRepository,
     required this.activeShift,
     required this.salesModeController,
+    this.offlineSalesCacheStatus,
+    this.offlineSalesCacheError,
     required this.networkStatusController,
     required this.outletsCubit,
     required this.settingsSnapshot,
     required this.scrollController,
     required this.onClearCart,
     required this.onEditNotes,
+    required this.onEditVariants,
     required this.onCheckout,
+    required this.onSaveOpenBill,
+    required this.isSavingOpenBill,
   });
 
   final CheckoutRepository checkoutRepository;
   final ActiveShift activeShift;
   final OfflineSalesModeController salesModeController;
+  final OfflineSalesCacheStatus? offlineSalesCacheStatus;
+  final String? offlineSalesCacheError;
   final OfflineNetworkStatusController? networkStatusController;
   final OutletsCubit? outletsCubit;
   final AsyncSnapshot<CheckoutSettings> settingsSnapshot;
   final ScrollController scrollController;
   final VoidCallback onClearCart;
   final void Function(String selectionKey, String currentNotes) onEditNotes;
+  final ValueChanged<CartItem> onEditVariants;
   final ValueChanged<CheckoutSettings?> onCheckout;
+  final Future<void> Function(CartState cart, CheckoutAmountBreakdown amounts)?
+  onSaveOpenBill;
+  final bool isSavingOpenBill;
 
   @override
   Widget build(BuildContext context) => BlocBuilder<CartCubit, CartState>(
@@ -115,22 +128,11 @@ class ProductCartSheetContent extends StatelessWidget {
         ? outletState.outlets.where((outlet) => outlet.isActive).toList()
         : const <Outlet>[];
     final selectedOutlet = _findOutlet(activeOutlets, selectedOutletId);
-    final shiftOutlet = _findOutlet(activeOutlets, shiftOutletId);
-    final canUseShiftSnapshot =
-        outletsCubit != null &&
-        outletState is OutletsFailure &&
-        isOfflineSales &&
-        activeShift.status.toLowerCase() == 'open' &&
-        shiftOutletId != null &&
-        shiftOutletId.trim().isNotEmpty;
-    final shiftOutletIsValid = shiftOutlet != null || canUseShiftSnapshot;
-    final isOutletValid = isOfflineSales
-        ? shiftOutletIsValid && selectedOutletId == shiftOutletId
-        : selectedOutlet != null;
-    final modeChangedWithOtherOutlet =
-        isOfflineSales &&
-        selectedOutletId != null &&
-        selectedOutletId != shiftOutletId;
+    final offlineCacheReady =
+        offlineSalesCacheStatus?.isReady == true &&
+        outletState is OutletsLoaded;
+    final isOutletValid =
+        selectedOutlet != null && (!isOfflineSales || offlineCacheReady);
     final settings = settingsSnapshot.data;
     final amounts = settings == null
         ? null
@@ -161,14 +163,12 @@ class ProductCartSheetContent extends StatelessWidget {
                     index,
                     activeOutlets: activeOutlets,
                     selectedOutlet: selectedOutlet,
-                    shiftOutlet: shiftOutlet,
                     shiftOutletId: shiftOutletId,
                     selectedOutletId: selectedOutletId,
                     outletState: outletState,
                     isOfflineSales: isOfflineSales,
+                    offlineCacheReady: offlineCacheReady,
                     isOutletValid: isOutletValid,
-                    modeChangedWithOtherOutlet: modeChangedWithOtherOutlet,
-                    canUseShiftSnapshot: canUseShiftSnapshot,
                     amounts: amounts,
                   ),
                 ),
@@ -179,6 +179,11 @@ class ProductCartSheetContent extends StatelessWidget {
             amounts: amounts,
             isOutletValid: isOutletValid,
             onCheckout: () => onCheckout(settings),
+            onSaveOpenBill: onSaveOpenBill == null || amounts == null
+                ? null
+                : () => onSaveOpenBill!(cart, amounts),
+            isSavingOpenBill: isSavingOpenBill,
+            isOfflineSales: isOfflineSales,
           ),
       ],
     );
@@ -190,14 +195,12 @@ class ProductCartSheetContent extends StatelessWidget {
     int index, {
     required List<Outlet> activeOutlets,
     required Outlet? selectedOutlet,
-    required Outlet? shiftOutlet,
     required String? shiftOutletId,
     required String? selectedOutletId,
     required OutletsState outletState,
     required bool isOfflineSales,
+    required bool offlineCacheReady,
     required bool isOutletValid,
-    required bool modeChangedWithOtherOutlet,
-    required bool canUseShiftSnapshot,
     required CheckoutAmountBreakdown? amounts,
   }) {
     if (index == 0) {
@@ -206,22 +209,44 @@ class ProductCartSheetContent extends StatelessWidget {
         selectedOutletId: selectedOutletId,
         activeOutlets: activeOutlets,
         selectedOutlet: selectedOutlet,
-        shiftOutlet: shiftOutlet,
         shiftOutletId: shiftOutletId,
         shiftOutletName: activeShift.outletName ?? '',
         outletState: outletState,
         isOfflineSales: isOfflineSales,
+        offlineCacheReady: offlineCacheReady,
         isOutletValid: isOutletValid,
-        modeChangedWithOtherOutlet: modeChangedWithOtherOutlet,
-        canUseShiftSnapshot: canUseShiftSnapshot,
-        onOutletChanged: (outletId) {
+        onOutletChanged: (outletId) async {
           final outlet = _findOutlet(activeOutlets, outletId);
-          if (outlet != null) {
-            cartCubit.selectOutlet(outlet.id, outletName: outlet.name);
+          if (outlet == null) return;
+          if (!cart.isEmpty && outlet.id != selectedOutletId) {
+            final confirmed = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Ganti outlet transaksi?'),
+                content: Text(
+                  'Katalog dan stok yang tersedia masih bersifat global. '
+                  'Produk keranjang akan dipertahankan dan transaksi '
+                  'dicatat pada ${outlet.name}.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Ganti outlet'),
+                  ),
+                ],
+              ),
+            );
+            if (!context.mounted || confirmed != true) return;
           }
+          cartCubit.selectOutlet(outlet.id, outletName: outlet.name);
         },
-        onResetOutlet: cartCubit.resetOutletToShift,
         onRetryOutlets: outletsCubit?.load,
+        offlineCacheStatus: offlineSalesCacheStatus,
+        offlineCacheError: offlineSalesCacheError,
         tableNumber: cart.tableNumber,
         onTableNumberChanged: cartCubit.updateTableNumber,
       );
@@ -236,6 +261,9 @@ class ProductCartSheetContent extends StatelessWidget {
       return CartMemberSelector(
         repository: checkoutRepository,
         selectedMember: cart.selectedMember,
+        preservedMemberId: cart.selectedMemberId,
+        preservedMemberName: cart.selectedMemberName,
+        preservedMemberPhoneNumber: cart.selectedMemberPhoneNumber,
         onChanged: context.read<CartCubit>().selectMember,
       );
     }
@@ -260,6 +288,7 @@ class ProductCartSheetContent extends StatelessWidget {
         }
       },
       onEditNotes: () => onEditNotes(item.selectionKey, item.notes),
+      onEditVariants: () => onEditVariants(item),
     );
   }
 
@@ -358,12 +387,18 @@ class _CartCheckoutFooter extends StatelessWidget {
     required this.amounts,
     required this.isOutletValid,
     required this.onCheckout,
+    required this.onSaveOpenBill,
+    required this.isSavingOpenBill,
+    required this.isOfflineSales,
   });
 
   final CartState cart;
   final CheckoutAmountBreakdown? amounts;
   final bool isOutletValid;
   final VoidCallback onCheckout;
+  final VoidCallback? onSaveOpenBill;
+  final bool isSavingOpenBill;
+  final bool isOfflineSales;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -410,19 +445,29 @@ class _CartCheckoutFooter extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Total final dihitung oleh server saat checkout.',
+          'Total final dihitung oleh sistem.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
         FilledButton(
-          onPressed: isOutletValid ? onCheckout : null,
+          onPressed: cart.editingOpenBillId != null
+              ? (isOutletValid && !isSavingOpenBill && !isOfflineSales
+                    ? onSaveOpenBill
+                    : null)
+              : (isOutletValid ? onCheckout : null),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
           ),
-          child: const Text('Lanjut ke pembayaran'),
+          child: Text(
+            isSavingOpenBill
+                ? 'Menyimpan Open Bill...'
+                : cart.editingOpenBillId != null
+                ? 'Simpan Perubahan Open Bill'
+                : 'Lanjut ke pembayaran',
+          ),
         ),
       ],
     ),

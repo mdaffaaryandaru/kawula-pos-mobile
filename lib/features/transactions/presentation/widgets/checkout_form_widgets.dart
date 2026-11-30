@@ -60,7 +60,7 @@ extension CheckoutFormWidgets on CheckoutPageState {
           ),
         if (isOffline)
           const CheckoutInlineError(
-            message: 'Mode offline: transaksi disimpan di perangkat dan belum tersinkron. Stok merupakan estimasi dari data terakhir.',
+            message: 'Mode offline: transaksi disimpan di perangkat dan belum terkirim. Stok merupakan estimasi dari data terakhir.',
           ),
         if (validationMessage != null)
           CheckoutInlineError(message: validationMessage!),
@@ -89,9 +89,9 @@ extension CheckoutFormWidgets on CheckoutPageState {
                   'Outlet: ${cart.selectedOutletName.isNotEmpty ? cart.selectedOutletName : cart.selectedOutletId ?? widget.outletId ?? 'Belum dipilih'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                if (cart.selectedMember case final member?)
+                if (cart.selectedMemberId != null)
                   Text(
-                    'Member: ${member.name}',
+                    'Member: ${cart.selectedMember?.name ?? cart.selectedMemberName}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 if (cart.tableNumber.trim().isNotEmpty)
@@ -256,9 +256,7 @@ extension CheckoutFormWidgets on CheckoutPageState {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
-            isOffline
-                ? 'Transaksi offline dihitung dari harga dan pengaturan cache; stok hanya estimasi.'
-                : 'Nilai final, pajak, dan biaya layanan akan dihitung ulang oleh server.',
+            isOffline ? 'Menggunakan data terakhir. stok hanya estimasi.' : 'Nilai final, pajak, dan biaya layanan akan dihitung ulang oleh server.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
@@ -339,11 +337,10 @@ extension CheckoutFormWidgets on CheckoutPageState {
       paidAmount: cashAmount,
       pin: openBill || isCurrentlyOffline ? null : pin,
       openBill: openBill,
-      memberId: cart.selectedMember?.id,
-      memberName: cart.selectedMember?.name ?? '',
+      memberId: cart.selectedMember?.id ?? cart.selectedMemberId,
+      memberName: cart.selectedMember?.name ?? cart.selectedMemberName,
       tableNumber: cart.tableNumber.trim(),
       notes: cart.receiptNotes.trim(),
-      shiftOutletId: widget.outletId,
       outletName: cart.selectedOutletName,
     );
   }
@@ -353,9 +350,9 @@ extension CheckoutFormWidgets on CheckoutPageState {
   Widget _offlinePaymentInstructions(CheckoutPaymentMethod method) {
     final descriptor = '${method.code} ${method.name}'.toUpperCase();
     final message = descriptor.contains('QRIS')
-        ? 'Informasi QRIS toko tidak tersedia dalam data checkout yang tersimpan.'
+        ? 'Data QRIS belum tersedia.'
         : descriptor.contains('TRANSFER') || descriptor.contains('BANK')
-        ? 'Informasi rekening bank tidak tersedia dalam data checkout yang tersimpan.'
+        ? 'Data rekening belum tersedia.'
         : null;
     if (message == null) return const SizedBox.shrink();
     return Padding(

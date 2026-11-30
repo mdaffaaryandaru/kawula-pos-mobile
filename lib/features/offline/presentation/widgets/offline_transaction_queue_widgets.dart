@@ -43,7 +43,7 @@ class OfflineQueueSummary extends StatelessWidget {
                 color: Colors.orange,
               ),
               _SummaryChip(
-                label: 'Sedang disinkronkan',
+                label: 'Sedang dikirim',
                 count: countFor('syncing'),
                 color: Colors.blue,
               ),
@@ -58,7 +58,7 @@ class OfflineQueueSummary extends StatelessWidget {
                 color: Colors.purple,
               ),
               _SummaryChip(
-                label: 'Tersinkron',
+                label: 'Sudah dikirim',
                 count: syncedCount,
                 color: Colors.green,
               ),
@@ -94,7 +94,7 @@ class OfflineQueueStatusFilter extends StatelessWidget {
           DropdownMenuItem(value: 'all', child: Text('Semua status')),
           DropdownMenuItem(value: 'pending_sync', child: Text('Menunggu')),
           DropdownMenuItem(value: 'syncing', child: Text('Menyinkron')),
-          DropdownMenuItem(value: 'synced', child: Text('Tersinkron')),
+          DropdownMenuItem(value: 'synced', child: Text('Sudah dikirim')),
           DropdownMenuItem(value: 'failed', child: Text('Gagal')),
           DropdownMenuItem(
             value: 'needs_reconciliation',
@@ -135,6 +135,7 @@ class OfflineQueueTransactionTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
+              'Outlet ${_extractOutletName(record) ?? record.outletId} · '
               '${formatOfflineTransactionDate(record.createdAtLocal)} · '
               '${formatRupiah(_extractAmount(record))}',
             ),
@@ -169,10 +170,21 @@ class OfflineQueueTransactionTile extends StatelessWidget {
     }
   }
 
+  static String? _extractOutletName(OfflineTransactionQueueItem record) {
+    try {
+      final parsed = jsonDecode(record.receiptSnapshotJson);
+      if (parsed is! Map<String, dynamic>) return null;
+      final name = parsed['outlet_name'];
+      return name is String && name.trim().isNotEmpty ? name : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   static String _statusLabel(String status) => switch (status) {
     'pending_sync' => 'Menunggu',
     'syncing' => 'Menyinkron',
-    'synced' => 'Tersinkron',
+    'synced' => 'Sudah dikirim',
     'failed' => 'Gagal',
     'needs_reconciliation' => 'Pencocokan',
     'resolved_manually' => 'Diselesaikan manual',
@@ -242,10 +254,10 @@ class OfflineQueueTransactionDetailDialog extends StatelessWidget {
                 ],
               ),
               if (record.remoteTransactionId != null)
-                Text('ID transaksi server: ${record.remoteTransactionId}'),
+                Text('No. Transaksi: ${record.remoteTransactionId}'),
               if (record.status == 'resolved_manually' &&
                   record.remoteTransactionId == null)
-                const Text('Transaksi tidak tersinkron ke server.'),
+                const Text('Transaksi tidak terkirim ke server.'),
               if (audit.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 for (final entry in audit)

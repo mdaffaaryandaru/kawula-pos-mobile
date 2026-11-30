@@ -70,7 +70,7 @@ class AdminOfflineResolutionService
     );
     if (remote.length != 1 || !_matches(local, remote.single)) {
       throw StateError(
-        'Transaksi server tidak lagi memenuhi kriteria pencocokan.',
+        'Transaksi sistem tidak lagi memenuhi kriteria pencocokan.',
       );
     }
 
@@ -86,7 +86,7 @@ class AdminOfflineResolutionService
       notes: notes,
     );
     if (!saved) {
-      throw StateError('Transaksi lokal sudah berubah atau tidak tersedia.');
+      throw StateError('Transaksi Offline sudah berubah atau tidak tersedia.');
     }
   }
 
@@ -120,7 +120,7 @@ class AdminOfflineResolutionService
       notes: notes,
     );
     if (!saved) {
-      throw StateError('Transaksi lokal sudah berubah atau tidak tersedia.');
+      throw StateError('Transaksi Offline sudah berubah atau tidak tersedia.');
     }
   }
 
@@ -132,9 +132,7 @@ class AdminOfflineResolutionService
         admin.userRole != UserRole.admin ||
         admin.isOfflineSession ||
         admin.id.trim().isEmpty) {
-      throw StateError(
-        'Verifikasi Admin online diperlukan untuk tindakan ini.',
-      );
+      throw StateError('Login sebagai Admin saat online untuk tindakan ini.');
     }
     return admin;
   }

@@ -117,11 +117,8 @@ class _OfflineTransactionQueuePageState
       setState(() {});
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
-        SnackBar(content: Text(userFacingErrorMessage(error))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
     } finally {
       if (mounted) {
         setState(() => _isSyncFlowActive = false);
@@ -147,7 +144,7 @@ class _OfflineTransactionQueuePageState
   Widget build(BuildContext context) {
     if (!canUseOfflineSales(widget.user.userRole)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Antrean Offline')),
+        appBar: AppBar(title: const Text('Transaksi Offline')),
         body: const Center(
           child: Text('Role ini tidak memiliki akses Offline Sales.'),
         ),
@@ -160,9 +157,7 @@ class _OfflineTransactionQueuePageState
       ),
       builder: (context, snapshot) {
         final allTransactions =
-            (snapshot.data ?? const <OfflineTransactionQueueItem>[])
-                .where((record) => record.outletId == widget.outletId)
-                .toList(growable: false);
+            snapshot.data ?? const <OfflineTransactionQueueItem>[];
         final queue = _selectedStatus == 'all'
             ? allTransactions
             : allTransactions
@@ -171,30 +166,23 @@ class _OfflineTransactionQueuePageState
         final shiftQueue = allTransactions
             .where(
               (record) =>
-                  record.outletId == widget.outletId &&
                   record.shiftId == widget.shiftId &&
                   offlineTransactionUnresolvedStatuses.contains(record.status),
             )
             .toList(growable: false);
         final pendingSyncCount = allTransactions
-            .where(
-              (record) =>
-                  record.outletId == widget.outletId &&
-                  record.status == 'pending_sync',
-            )
+            .where((record) => record.status == 'pending_sync')
             .length;
         final syncedCount = queue.where((r) => r.status == 'synced').length;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Antrean Offline')),
+          appBar: AppBar(title: const Text('Transaksi Offline')),
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerFloat,
           body: snapshot.connectionState == ConnectionState.waiting
               ? const Center(child: CircularProgressIndicator())
               : snapshot.hasError
-              ? Center(
-                  child: Text(userFacingErrorMessage(snapshot.error!)),
-                )
+              ? Center(child: Text(userFacingErrorMessage(snapshot.error!)))
               : Column(
                   children: [
                     OfflineQueueSummary(
@@ -258,7 +246,7 @@ class _OfflineTransactionQueuePageState
                   label: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Sinkronkan Antrean'),
+                      const Text('Kirim Transaksi'),
                       const SizedBox(width: 8),
                       OfflineQueuePendingCountBadge(count: pendingSyncCount),
                     ],

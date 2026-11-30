@@ -62,7 +62,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     String? memberId,
     String? tableNumber,
     String? notes,
-    String? shiftOutletId,
     String? outletName,
     String? memberName,
   }) async {
@@ -91,18 +90,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       );
       return;
     }
-    if (isOffline && outletId != shiftOutletId) {
-      emit(
-        CheckoutReady(
-          paymentMethods: currentState.paymentMethods,
-          settings: currentState.settings,
-          isOffline: true,
-          errorMessage: 'Penjualan offline harus menggunakan outlet shift aktif. Kembali ke keranjang dan pilih outlet shift.',
-        ),
-      );
-      return;
-    }
-
     emit(
       CheckoutSubmitting(
         paymentMethods: currentState.paymentMethods,

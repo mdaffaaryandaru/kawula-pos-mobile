@@ -81,6 +81,8 @@ class CheckoutResultModel extends CheckoutResult {
     super.tableNumber,
     super.memberName,
     super.outletName,
+    super.cashierName,
+    super.isOpenBill,
   });
 
   factory CheckoutResultModel.fromJson(Map<String, dynamic> json) {
@@ -139,6 +141,12 @@ class CheckoutResultModel extends CheckoutResult {
           : '',
       memberName: _referenceField(json['member_id'], 'name'),
       outletName: _referenceField(json['outlet_id'], 'name'),
+      cashierName: json['cashier_name'] is String
+          ? json['cashier_name'] as String
+          : _referenceField(json['created_by'] ?? json['cashier_id'], 'name'),
+      isOpenBill: json['is_open_bill'] is bool
+          ? json['is_open_bill'] as bool
+          : method.toUpperCase() == 'OPEN_BILL',
     );
   }
 }
@@ -182,6 +190,10 @@ class CheckoutResultItemModel extends CheckoutResultItem {
             return CheckoutResultVariant(
               groupName: variant['group_name'] as String,
               optionName: variant['option_name'] as String,
+              optionId: _optionalString(variant['option_id']),
+              priceAdjustment: variant['price_adjustment'] is num
+                  ? variant['price_adjustment'] as num
+                  : 0,
             );
           })
           .toList(growable: false),
@@ -212,6 +224,8 @@ class TransactionRecordModel extends TransactionRecord {
     super.cashierName,
     super.cashierId,
     super.memberName,
+    super.memberId,
+    super.memberPhoneNumber,
     super.tableNumber,
     super.refundReason,
     super.refundedAt,
@@ -264,6 +278,8 @@ class TransactionRecordModel extends TransactionRecord {
       cashierName: _referenceField(json['created_by'], 'name'),
       cashierId: _referenceId(json['created_by']),
       memberName: _referenceField(json['member_id'], 'name'),
+      memberId: _referenceId(json['member_id']),
+      memberPhoneNumber: _referenceField(json['member_id'], 'phone_number'),
       tableNumber: json['table_number'] is String
           ? json['table_number'] as String
           : '',
@@ -305,6 +321,9 @@ String _referenceId(Object? value) {
   }
   return '';
 }
+
+String? _optionalString(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;
 
 class TransactionRecordItemModel extends TransactionRecordItem {
   const TransactionRecordItemModel({
@@ -348,6 +367,10 @@ class TransactionRecordItemModel extends TransactionRecordItem {
             return CheckoutResultVariant(
               groupName: variant['group_name'] as String,
               optionName: variant['option_name'] as String,
+              optionId: _optionalString(variant['option_id']),
+              priceAdjustment: variant['price_adjustment'] is num
+                  ? variant['price_adjustment'] as num
+                  : 0,
             );
           })
           .toList(growable: false),

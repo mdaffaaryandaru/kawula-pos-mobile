@@ -5,6 +5,8 @@ import 'package:kawula_pos/features/offline/data/database/daos/offline_transacti
 import 'package:kawula_pos/features/offline/data/repositories/offline_checkout_repository.dart';
 import 'package:kawula_pos/features/offline/domain/policies/offline_sales_policy.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/outlets/data/repositories/offline_cached_outlets_repository.dart';
+import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
 import 'package:kawula_pos/features/products/data/repositories/offline_cached_catalog_repository.dart';
 import 'package:kawula_pos/features/products/domain/repositories/catalog_repository.dart';
 import 'package:kawula_pos/features/shifts/data/repositories/offline_cached_shifts_repository.dart';
@@ -65,6 +67,7 @@ class OfflineSalesRepositoryFactoryImpl
   OfflineSalesRepositoryScope createScope({
     required AuthUser user,
     required ActiveShift shift,
+    OutletsRepository? outletsRepository,
   }) {
     final scopedCache = _masterDataCache?.forRole(
       role: user.role,
@@ -84,6 +87,13 @@ class OfflineSalesRepositoryFactoryImpl
           unavailableCache,
           salesModeController: _salesModeController,
         ),
+        outletsRepository: outletsRepository == null
+            ? null
+            : OfflineCachedOutletsRepository(
+                outletsRepository,
+                unavailableCache,
+                salesModeController: _salesModeController,
+              ),
         networkStatus: null,
         salesModeController: _salesModeController,
       );
@@ -100,6 +110,13 @@ class OfflineSalesRepositoryFactoryImpl
       scopedCache,
       salesModeController: _salesModeController,
     );
+    final cachedOutletsRepository = outletsRepository == null
+        ? null
+        : OfflineCachedOutletsRepository(
+            outletsRepository,
+            scopedCache,
+            salesModeController: _salesModeController,
+          );
     final transactionsDao = _offlineTransactionsDao;
     final checkoutCatalogRepository = OfflineCachedCatalogRepository(
       _catalogRepository,
@@ -120,6 +137,7 @@ class OfflineSalesRepositoryFactoryImpl
     return OfflineSalesRepositoryScope(
       catalogRepository: catalogRepository,
       checkoutRepository: checkoutRepository,
+      outletsRepository: cachedOutletsRepository,
       networkStatus: scopedCache,
       salesModeController: _salesModeController,
     );

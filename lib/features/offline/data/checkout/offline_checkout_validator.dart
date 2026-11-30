@@ -16,6 +16,7 @@ import 'package:kawula_pos/features/transactions/domain/repositories/checkout_re
 class OfflineCheckoutValidationResult {
   const OfflineCheckoutValidationResult({
     required this.outletId,
+    required this.outletName,
     required this.items,
     required this.itemDiscountAmounts,
     required this.settings,
@@ -28,6 +29,7 @@ class OfflineCheckoutValidationResult {
   });
 
   final String outletId;
+  final String outletName;
   final List<CartItem> items;
   final List<num> itemDiscountAmounts;
   final CheckoutSettings settings;
@@ -74,16 +76,36 @@ class OfflineCheckoutValidator {
       );
     }
 
-    final shiftOutletId = shift.outletId;
+    final selectedOutletCache = cache.forOutlet(outletId);
     if (shift.status.toLowerCase() != 'open' ||
-        shiftOutletId == null ||
-        shiftOutletId.isEmpty ||
-        outletId != shiftOutletId ||
+        shift.id.trim().isEmpty ||
+        shift.outletId == null ||
+        shift.outletId!.trim().isEmpty ||
         !cache.isScoped ||
         cache.userId != user.id ||
-        cache.outletId != shiftOutletId) {
+        selectedOutletCache == null ||
+        selectedOutletCache.userId != user.id ||
+        selectedOutletCache.role != user.role ||
+        selectedOutletCache.outletId != outletId) {
       throw StateError(
-        'Shift aktif yang sesuai untuk transaksi lokal tidak tersedia.',
+        'Shift aktif yang sesuai untuk Transaksi offline tidak tersedia.',
+      );
+    }
+
+    final cacheStatus = await selectedOutletCache.getOfflineSalesCacheStatus();
+    if (!cacheStatus.isReady) {
+      throw const OfflineCheckoutException(
+        'Data penjualan offline belum lengkap. Sambungkan ke internet untuk memperbarui data terlebih dahulu.',
+      );
+    }
+    final outletPayload = await selectedOutletCache.readShared(
+      cacheType: 'offline_sales_outlets',
+      dataKey: 'all',
+    );
+    final outlet = _findActiveOutlet(outletPayload, outletId);
+    if (outlet == null) {
+      throw const OfflineCheckoutException(
+        'Outlet pilihan tidak aktif atau belum tersedia dalam data outlet tersimpan.',
       );
     }
 
@@ -111,9 +133,8 @@ class OfflineCheckoutValidator {
     }
     final storedPaymentMethod = openBill ? 'OPEN_BILL' : selectedMethod!.code;
 
-    final unresolvedSales = await transactionsDao.getUnresolvedSales(
+    final unresolvedSales = await transactionsDao.getUnresolvedSalesByOwner(
       ownerUserId: user.id,
-      outletId: shiftOutletId,
     );
     final alreadySold = <String, int>{};
     for (final transaction in unresolvedSales) {
@@ -199,12 +220,6 @@ class OfflineCheckoutValidator {
         'Nominal pembayaran tidak boleh kurang dari total transaksi.',
       );
     }
-    if (openBill && paymentMethod.toUpperCase() != 'OPEN_BILL') {
-      throw const OfflineCheckoutException(
-        'Metode pembayaran Open Bill tidak valid.',
-      );
-    }
-
     final itemDiscountAmounts = validatedItems
         .map(
           (item) =>
@@ -217,7 +232,8 @@ class OfflineCheckoutValidator {
       (amount, itemDiscount) => amount + itemDiscount,
     );
     return OfflineCheckoutValidationResult(
-      outletId: shiftOutletId,
+      outletId: outletId,
+      outletName: outlet,
       items: validatedItems,
       itemDiscountAmounts: itemDiscountAmounts,
       settings: settings,
@@ -228,6 +244,18 @@ class OfflineCheckoutValidator {
       discountAmount: discountAmount,
       changeAmount: openBill ? 0 : paidAmount - total,
     );
+  }
+
+  String? _findActiveOutlet(Object? payload, String outletId) {
+    if (payload is! List) return null;
+    for (final item in payload) {
+      if (item is! Map<String, dynamic>) continue;
+      final id = item['_id'] ?? item['id'];
+      if (id != outletId || item['is_active'] == false) continue;
+      final name = item['name'];
+      return name is String ? name : '';
+    }
+    return null;
   }
 
   List<SelectedProductVariant> _validateVariants(

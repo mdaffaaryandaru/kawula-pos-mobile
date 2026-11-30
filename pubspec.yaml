@@ -43,6 +43,8 @@ dependencies:
   drift_flutter: ^0.3.1
   uuid: ^4.6.0
   connectivity_plus: ^7.3.2
+  print_bluetooth_thermal: 1.2.5
+  esc_pos_utils_plus: 2.0.4
 
 flutter_launcher_icons:
   android: true

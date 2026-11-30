@@ -103,18 +103,18 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
         };
         final modeDescription = switch ((status, isForceOffline)) {
           (OfflineNetworkStatus.online, false) =>
-            'Transaksi baru diproses melalui backend.',
+            'Transaksi diproses saat online.',
           (OfflineNetworkStatus.online, true) =>
-            'Transaksi baru disimpan secara lokal. Sinkronisasi manual '
+            'Transaksi baru tersimpan di perangkat. Sinkronisasi manual '
                 'tetap diperbolehkan.',
           (OfflineNetworkStatus.offline, false) =>
-            'Penjualan menggunakan cache dan masuk antrean.',
+            'Transaksi menunggu dikirim.',
           (OfflineNetworkStatus.offline, true) =>
-            'Penjualan disimpan secara lokal dan masuk antrean.',
+            'Penjualan disimpan perangkat dan masuk antrean.',
           (OfflineNetworkStatus.checking, false) =>
-            'Mode otomatis akan mengikuti hasil pemeriksaan koneksi.',
+            'Otomatis mengikuti koneksi.',
           (OfflineNetworkStatus.checking, true) =>
-            'Transaksi baru disimpan secara lokal. Sinkronisasi manual '
+            'Transaksi baru disimpan perangkat. Sinkronisasi manual '
                 'tetap diperbolehkan.',
         };
         final count = queueSnapshot.data ?? 0;
@@ -178,7 +178,7 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
                               runSpacing: 4,
                               children: [
                                 Text(
-                                  '$count transaksi menunggu sinkronisasi.',
+                                  '$count transaksi Menunggu dikirim.',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 TextButton(
@@ -224,7 +224,7 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
                         runSpacing: 4,
                         children: [
                           Text(
-                            '$count transaksi menunggu sinkronisasi.',
+                            '$count transaksi Menunggu dikirim.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           TextButton(

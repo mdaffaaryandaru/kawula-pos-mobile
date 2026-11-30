@@ -11,9 +11,11 @@ import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/transactions/data/models/checkout_models.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
+import 'package:kawula_pos/features/transactions/domain/repositories/server_open_bill_creator.dart';
+import 'package:kawula_pos/framework/core/network/platform_network_exception.dart';
 
 class OfflineCachedCheckoutRepository
-    implements CheckoutRepository, CheckoutModeProvider {
+    implements CheckoutRepository, CheckoutModeProvider, ServerOpenBillCreator {
   const OfflineCachedCheckoutRepository(
     this._delegate,
     this._cache, {
@@ -32,8 +34,8 @@ class OfflineCachedCheckoutRepository
       runWithNetworkCache(
         request: () async {
           final methods = await _delegate.getPaymentMethods();
-          if (_cache.isScoped) {
-            await _cache.save(
+          if (_cache.isUserRoleScoped) {
+            await _cache.saveShared(
               cacheType: 'checkout_payment_methods',
               dataKey: 'active',
               payload: methods
@@ -45,7 +47,7 @@ class OfflineCachedCheckoutRepository
           return methods;
         },
         readCache: () async {
-          final cached = await _cache.read(
+          final cached = await _cache.readShared(
             cacheType: 'checkout_payment_methods',
             dataKey: 'active',
           );
@@ -74,8 +76,8 @@ class OfflineCachedCheckoutRepository
   Future<CheckoutSettings> getSettings() => runWithNetworkCache(
     request: () async {
       final settings = await _delegate.getSettings();
-      if (_cache.isScoped) {
-        await _cache.save(
+      if (_cache.isUserRoleScoped) {
+        await _cache.saveShared(
           cacheType: 'checkout_settings',
           dataKey: 'store',
           payload: CheckoutSettingsModel.fromEntity(settings).toJson(),
@@ -84,7 +86,7 @@ class OfflineCachedCheckoutRepository
       return settings;
     },
     readCache: () async {
-      final cached = await _cache.read(
+      final cached = await _cache.readShared(
         cacheType: 'checkout_settings',
         dataKey: 'store',
       );
@@ -104,8 +106,8 @@ class OfflineCachedCheckoutRepository
   Future<List<Member>> searchMembers(String search) => runWithNetworkCache(
     request: () async {
       final members = await _delegate.searchMembers(search);
-      if (_cache.isScoped) {
-        await _cache.save(
+      if (_cache.isUserRoleScoped) {
+        await _cache.saveShared(
           cacheType: 'checkout_member_search',
           dataKey: search,
           payload: members
@@ -117,7 +119,7 @@ class OfflineCachedCheckoutRepository
       return members;
     },
     readCache: () async {
-      final cached = await _cache.read(
+      final cached = await _cache.readShared(
         cacheType: 'checkout_member_search',
         dataKey: search,
       );
@@ -215,5 +217,43 @@ class OfflineCachedCheckoutRepository
       tableNumber: tableNumber,
       notes: notes,
     );
+  }
+
+  @override
+  Future<CheckoutResult> createServerOpenBillReplacement({
+    required String outletId,
+    required List<CartItem> items,
+    required num estimatedTotal,
+    required num serviceCharge,
+    String? memberId,
+    String? tableNumber,
+    String? notes,
+  }) async {
+    if (isOffline) {
+      throw StateError(
+        'Penggantian Open Bill hanya dapat dilakukan saat terhubung ke server.',
+      );
+    }
+    final serverCreator = _delegate;
+    if (serverCreator is! ServerOpenBillCreator) {
+      throw StateError('Pembuatan Open Bill server tidak tersedia.');
+    }
+    final openBillCreator = serverCreator as ServerOpenBillCreator;
+    try {
+      final result = await openBillCreator.createServerOpenBillReplacement(
+        outletId: outletId,
+        items: items,
+        estimatedTotal: estimatedTotal,
+        serviceCharge: serviceCharge,
+        memberId: memberId,
+        tableNumber: tableNumber,
+        notes: notes,
+      );
+      _cache.markOnline();
+      return result;
+    } on Exception catch (error) {
+      if (isPlatformNetworkException(error)) _cache.markOffline();
+      rethrow;
+    }
   }
 }

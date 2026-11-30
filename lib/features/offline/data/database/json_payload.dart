@@ -30,7 +30,7 @@ void _rejectCredentials(Object? value) {
         throw ArgumentError.value(
           entry.key,
           'payload',
-          'Data kredensial tidak boleh disimpan di database lokal.',
+          'Data kredensial tidak boleh disimpan di database offline.',
         );
       }
 

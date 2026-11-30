@@ -12,17 +12,23 @@ import 'package:kawula_pos/features/offline/data/checkout/offline_receipt_snapsh
 import 'package:kawula_pos/features/offline/data/database/app_database.dart';
 import 'package:kawula_pos/features/offline/data/database/daos/offline_transactions_dao.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_checkout_mode_provider.dart';
+import 'package:kawula_pos/features/offline/domain/services/offline_sales_cache_status.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
 import 'package:kawula_pos/features/products/domain/entities/cart_item.dart';
 import 'package:kawula_pos/features/products/domain/repositories/catalog_repository.dart';
 import 'package:kawula_pos/features/shifts/domain/entities/active_shift.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
+import 'package:kawula_pos/features/transactions/domain/repositories/server_open_bill_creator.dart';
 import 'package:kawula_pos/framework/core/network/platform_network_exception.dart';
 import 'package:uuid/uuid.dart';
 
 class OfflineCheckoutRepository
-    implements CheckoutRepository, CheckoutModeProvider {
+    implements
+        CheckoutRepository,
+        CheckoutModeProvider,
+        OfflineSalesCacheStatusProvider,
+        ServerOpenBillCreator {
   OfflineCheckoutRepository(
     CheckoutRepository delegate,
     OfflineMasterDataCache cache,
@@ -61,6 +67,10 @@ class OfflineCheckoutRepository
   bool get isOffline => _cache.shouldUseOfflineSalesData(_salesModeController);
 
   @override
+  Future<OfflineSalesCacheStatus> getOfflineSalesCacheStatus() =>
+      _cache.getOfflineSalesCacheStatus();
+
+  @override
   Future<List<CheckoutPaymentMethod>> getPaymentMethods() =>
       _delegate.getPaymentMethods();
 
@@ -93,7 +103,6 @@ class OfflineCheckoutRepository
     final localBills = localTransactions
         .where(
           (transaction) =>
-              transaction.outletId == shift.outletId &&
               transaction.transactionType == 'open_bill' &&
               transaction.status !=
                   OfflineTransactionStatus.synced.databaseValue,
@@ -106,7 +115,7 @@ class OfflineCheckoutRepository
   TransactionRecord _toLocalOpenBill(OfflineTransaction transaction) {
     final receipt = jsonDecode(transaction.receiptSnapshotJson);
     if (receipt is! Map<String, dynamic> || receipt['items'] is! List) {
-      throw const FormatException('Snapshot Open Bill lokal tidak valid.');
+      throw const FormatException('Snapshot Open Bill offline tidak valid.');
     }
     final items = (receipt['items'] as List)
         .map((item) {
@@ -114,7 +123,9 @@ class OfflineCheckoutRepository
               item['product_name'] is! String ||
               item['quantity'] is! num ||
               item['unit_price'] is! num) {
-            throw const FormatException('Rincian Open Bill lokal tidak valid.');
+            throw const FormatException(
+              'Rincian Open Bill offline tidak valid.',
+            );
           }
           final variants = item['selected_variants'];
           return TransactionRecordItem(
@@ -138,7 +149,7 @@ class OfflineCheckoutRepository
         .toList(growable: false);
     final total = receipt['total_amount'];
     if (total is! num) {
-      throw const FormatException('Total Open Bill lokal tidak valid.');
+      throw const FormatException('Total Open Bill offline tidak valid.');
     }
 
     return TransactionRecord(
@@ -267,6 +278,38 @@ class OfflineCheckoutRepository
     }
   }
 
+  @override
+  Future<CheckoutResult> createServerOpenBillReplacement({
+    required String outletId,
+    required List<CartItem> items,
+    required num estimatedTotal,
+    required num serviceCharge,
+    String? memberId,
+    String? tableNumber,
+    String? notes,
+  }) {
+    if (isOffline) {
+      throw StateError(
+        'Penggantian Open Bill hanya dapat dilakukan saat terhubung ke server.',
+      );
+    }
+
+    final serverCreator = _delegate;
+    if (serverCreator is! ServerOpenBillCreator) {
+      throw StateError('Pembuatan Open Bill server tidak tersedia.');
+    }
+    final openBillCreator = serverCreator as ServerOpenBillCreator;
+    return openBillCreator.createServerOpenBillReplacement(
+      outletId: outletId,
+      items: items,
+      estimatedTotal: estimatedTotal,
+      serviceCharge: serviceCharge,
+      memberId: memberId,
+      tableNumber: tableNumber,
+      notes: notes,
+    );
+  }
+
   Future<CheckoutResult> _saveAfterUnknownServerOutcome({
     required String outletId,
     required List<CartItem> items,
@@ -331,7 +374,6 @@ class OfflineCheckoutRepository
     final receiptSnapshot = const OfflineReceiptSnapshotBuilder().build(
       checkout: checkout,
       user: user,
-      shift: shift,
       localId: localId,
       syncMarker: syncMarker,
       status: status,
@@ -390,7 +432,7 @@ class OfflineCheckoutRepository
       tableNumber: tableNumber ?? '',
       isOffline: true,
       isOpenBill: openBill,
-      outletName: shift.outletName ?? '',
+      outletName: checkout.outletName,
       cashierName: user.name,
     );
   }
@@ -445,7 +487,9 @@ class OfflineCheckoutRepository
 
   void _rejectLocalTransaction(String transactionId) {
     if (transactionId.startsWith('OFF-')) {
-      throw StateError('Transaksi lokal belum dapat diproses melalui server.');
+      throw StateError(
+        'Transaksi Offline belum dapat diproses melalui sistem.',
+      );
     }
   }
 

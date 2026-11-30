@@ -12,6 +12,7 @@ abstract interface class InventoryRepository {
     required String category,
     required String description,
     required num buyPrice,
+    required num baseStock,
     required num minStock,
     required num? maxStock,
     required bool isActive,

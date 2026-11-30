@@ -21,6 +21,8 @@ import 'package:kawula_pos/features/membership_programs/domain/repositories/memb
 import 'package:kawula_pos/features/membership_programs/presentation/pages/membership_program_page.dart';
 import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
 import 'package:kawula_pos/features/outlets/presentation/pages/outlets_management_page.dart';
+import 'package:kawula_pos/features/printer/domain/services/printer_service.dart';
+import 'package:kawula_pos/features/printer/presentation/pages/printer_settings_page.dart';
 import 'package:kawula_pos/features/payment_method/domain/repositories/payment_methods_repository.dart';
 import 'package:kawula_pos/features/payment_method/presentation/pages/payment_methods_management_page.dart';
 import 'package:kawula_pos/features/product_units/domain/repositories/product_units_repository.dart';
@@ -101,6 +103,7 @@ class AdminManagementPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ?offlineStatusBanner,
+            const SizedBox(height: 20),
             Text(
               'KATALOG & PENJUALAN',
               style: Theme.of(context).textTheme.titleMedium,
@@ -247,6 +250,7 @@ class AdminManagementPage extends StatelessWidget {
                 AdminTransactionReportPage(
                   checkoutRepository: checkoutRepository,
                   balancesRepository: balancesRepository,
+                  outletsRepository: outletsRepository,
                 ),
               ),
             ),
@@ -316,6 +320,20 @@ class AdminManagementPage extends StatelessWidget {
                   ),
                 ),
               ),
+            const SizedBox(height: 20),
+            Text('PERANGKAT', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            _ManagementTile(
+              title: 'Printer Bluetooth',
+              subtitle: 'Pilih dan hubungkan printer struk thermal.',
+              icon: Icons.print_outlined,
+              onTap: () => _open(
+                context,
+                PrinterSettingsPage(
+                  printerService: context.read<PrinterService>(),
+                ),
+              ),
+            ),
             _ManagementTile(
               title: 'Pengaturan toko',
               subtitle: 'Identitas, biaya, logo, dan penutupan shift.',

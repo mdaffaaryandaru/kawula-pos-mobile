@@ -1,12 +1,20 @@
 // Flutter imports:
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 // Project imports:
 import 'package:kawula_pos/features/balances/domain/entities/balance.dart';
 import 'package:kawula_pos/features/balances/domain/repositories/balances_repository.dart';
+import 'package:kawula_pos/features/printer/domain/exceptions/printer_exception.dart';
+import 'package:kawula_pos/features/printer/domain/services/printer_service.dart';
+import 'package:kawula_pos/features/printer/presentation/pages/printer_settings_page.dart';
+import 'package:kawula_pos/features/outlets/domain/entities/outlet.dart';
+import 'package:kawula_pos/features/outlets/domain/repositories/outlets_repository.dart';
 import 'package:kawula_pos/features/transactions/domain/entities/checkout.dart';
 import 'package:kawula_pos/features/transactions/domain/repositories/checkout_repository.dart';
 import 'package:kawula_pos/features/transactions/presentation/dialogs/transaction_details_dialog.dart';
 import 'package:kawula_pos/features/transactions/presentation/models/transaction_receipt_data.dart';
+import 'package:kawula_pos/features/transactions/presentation/services/esc_pos_receipt_builder.dart';
 import 'package:kawula_pos/features/transactions/presentation/services/transaction_receipt_pdf.dart';
 import 'package:kawula_pos/features/transactions/presentation/services/transaction_report_csv.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/admin_report_expense_dialog.dart';
@@ -29,11 +37,13 @@ class AdminTransactionReportPage extends StatefulWidget {
     super.key,
     required this.checkoutRepository,
     required this.balancesRepository,
+    this.outletsRepository,
     this.canRecordExpenses = true,
   });
 
   final CheckoutRepository checkoutRepository;
   final BalancesRepository balancesRepository;
+  final OutletsRepository? outletsRepository;
   final bool canRecordExpenses;
 
   @override
@@ -46,13 +56,29 @@ class AdminTransactionReportPageState
   late DateTime startDate;
   late DateTime endDate;
   late Future<ReportData> _report;
+  final TextEditingController transactionQueryController =
+      TextEditingController();
+  final TextEditingController itemQueryController = TextEditingController();
   String query = '';
+  String itemQuery = '';
   String statusFilter = 'all';
   String paymentFilter = 'all';
+  bool showItemReport = false;
+  List<Outlet> outlets = const [];
+  bool outletsLoading = true;
+  String? outletsError;
+  String outletFilter = 'all';
 
   void updateState(VoidCallback update) {
     if (!mounted) return;
     setState(update);
+  }
+
+  @override
+  void dispose() {
+    transactionQueryController.dispose();
+    itemQueryController.dispose();
+    super.dispose();
   }
 
   @override
@@ -62,6 +88,9 @@ class AdminTransactionReportPageState
     startDate = today;
     endDate = today;
     _report = _loadReport();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadOutletOptions();
+    });
   }
 
   Future<ReportData> _loadReport() async {
@@ -93,8 +122,18 @@ class AdminTransactionReportPageState
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
+            final outletMessage = outletsLoading
+                ? 'Daftar Outlet masih dimuat; filter Outlet belum tersedia.'
+                : outletsError != null
+                ? 'Filter Outlet tidak tersedia: $outletsError'
+                : outlets.isEmpty
+                ? 'Data Outlet kosong; filter Outlet tidak tersedia.'
+                : null;
             return ReportMessage(
-              message: userFacingErrorMessage(snapshot.error!),
+              message: [
+                userFacingErrorMessage(snapshot.error!),
+                ?outletMessage,
+              ].join('\n\n'),
               action: TextButton(
                 onPressed: refreshReport,
                 child: const Text('Coba lagi'),
@@ -115,6 +154,47 @@ class AdminTransactionReportPageState
     setState(() {
       _report = _loadReport();
     });
+    refreshOutletOptions();
+  }
+
+  void refreshOutletOptions() {
+    setState(() {
+      outletsLoading = true;
+      outletsError = null;
+    });
+    _loadOutletOptions();
+  }
+
+  Future<void> _loadOutletOptions() async {
+    final repository = widget.outletsRepository;
+    if (repository == null) {
+      if (!mounted) return;
+      setState(() {
+        outletsLoading = false;
+        outletsError = 'Repository daftar Outlet tidak tersedia.';
+      });
+      return;
+    }
+
+    try {
+      final loadedOutlets = await repository.getOutlets();
+      if (!mounted) return;
+      setState(() {
+        outlets = loadedOutlets;
+        outletsLoading = false;
+        outletsError = null;
+        if (outletFilter != 'all' &&
+            !loadedOutlets.any((outlet) => outlet.id == outletFilter)) {
+          outletFilter = 'all';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        outletsLoading = false;
+        outletsError = userFacingErrorMessage(error);
+      });
+    }
   }
 
   Future<void> recordExpense(List<BalanceHistoryEntry> history) async {
@@ -159,9 +239,8 @@ class AdminTransactionReportPageState
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(userFacingErrorMessage(error))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
     }
   }
 
@@ -182,30 +261,47 @@ class AdminTransactionReportPageState
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(userFacingErrorMessage(error))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(userFacingErrorMessage(error))));
     }
   }
 
   Future<void> _printTransactionReceipt(TransactionRecord transaction) async {
+    final printerService = defaultTargetPlatform == TargetPlatform.android
+        ? context.read<PrinterService>()
+        : null;
     try {
       final settings = await widget.checkoutRepository.getSettings();
       final receipt = TransactionReceiptData.fromTransaction(
         transaction,
         logoUrl: settings.logoUrl,
       );
-      final logoBytes = await loadTransactionReceiptLogo(receipt);
-      await Printing.layoutPdf(
-        name: 'struk-${transaction.id}.pdf',
-        onLayout: (_) =>
-            buildTransactionReceiptPdf(receipt, logoBytes: logoBytes).save(),
+      if (printerService != null) {
+        await printerService.printBytes(
+          await EscPosReceiptBuilder().build(receipt),
+        );
+      } else {
+        final logoBytes = await loadTransactionReceiptLogo(receipt);
+        await Printing.layoutPdf(
+          name: 'struk-${transaction.id}.pdf',
+          onLayout: (_) =>
+              buildTransactionReceiptPdf(receipt, logoBytes: logoBytes).save(),
+        );
+      }
+    } on PrinterNotSelectedException catch (error) {
+      if (!mounted || printerService == null) return;
+      await openPrinterSettings(
+        context,
+        printerService: printerService,
+        initialMessage: error.message,
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(userFacingErrorMessage(error))),
-      );
+      final message = error is PrinterException
+          ? error.message
+          : userFacingErrorMessage(error);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -225,10 +321,7 @@ String _formatDate(DateTime date) => DateFormatter.formatDate(date);
 
 String _formatDateTime(DateTime? date) {
   if (date == null) return 'Tanggal tidak tersedia';
-  return DateFormatter.formatDateTime(
-    date.toLocal(),
-    dateTimeSeparator: ', ',
-  );
+  return DateFormatter.formatDateTime(date.toLocal(), dateTimeSeparator: ', ');
 }
 
 String _statusLabel(String status) => switch (status.toLowerCase()) {

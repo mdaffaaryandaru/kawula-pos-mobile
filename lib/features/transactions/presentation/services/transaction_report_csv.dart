@@ -42,7 +42,12 @@ class TransactionReportCsv {
   }
 
   static Uint8List buildCsvBytes(List<TransactionRecord> transactions) =>
-      Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(buildCsv(transactions))]);
+      Uint8List.fromList([
+        0xEF,
+        0xBB,
+        0xBF,
+        ...utf8.encode(buildCsv(transactions)),
+      ]);
 
   static String buildFileName(DateTime startDate, DateTime endDate) =>
       'laporan-transaksi-${_fileDate(startDate)}-${_fileDate(endDate)}.csv';

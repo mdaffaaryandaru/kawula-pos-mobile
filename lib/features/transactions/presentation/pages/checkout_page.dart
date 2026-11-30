@@ -1,27 +1,40 @@
-// Dart imports:
 // Flutter imports:
 import 'package:flutter/material.dart';
-
-// Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
 import 'package:kawula_pos/features/products/presentation/bloc/cart_cubit.dart';
 import 'package:kawula_pos/features/transactions/presentation/bloc/checkout_cubit.dart';
 import 'package:kawula_pos/features/transactions/presentation/bloc/checkout_state.dart';
+import 'package:kawula_pos/features/transactions/presentation/services/order_ticket_print_service.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/checkout_form_widgets.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/checkout_receipt_widgets.dart';
 import 'package:kawula_pos/features/transactions/presentation/widgets/checkout_state_widgets.dart';
+
+// Package imports:
+import 'package:share_plus/share_plus.dart';
+
+enum CheckoutReceiptPrintAction { orderTicket, customerReceipt }
+
+typedef CheckoutReceiptShareAction = Future<void> Function(
+  ShareParams parameters,
+);
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({
     super.key,
     required this.outletId,
+    this.openBillOrderNumber,
     this.onTransactionSuccess,
+    this.orderTicketPrintService,
+    this.receiptShareAction,
   });
 
   final String? outletId;
+  final int? openBillOrderNumber;
   final VoidCallback? onTransactionSuccess;
+  final OrderTicketPrintService? orderTicketPrintService;
+  final CheckoutReceiptShareAction? receiptShareAction;
 
   @override
   State<CheckoutPage> createState() => CheckoutPageState();
@@ -33,10 +46,29 @@ class CheckoutPageState extends State<CheckoutPage> {
   String? selectedMethodCode;
   bool openBill = false;
   String? validationMessage;
+  CheckoutReceiptPrintAction? activeReceiptPrintAction;
+
+  bool get isReceiptPrintActionRunning => activeReceiptPrintAction != null;
+
+  bool isPrintingReceiptAction(CheckoutReceiptPrintAction action) =>
+      activeReceiptPrintAction == action;
 
   void updateState(VoidCallback update) {
     if (!mounted) return;
     setState(update);
+  }
+
+  Future<void> runReceiptPrintAction(
+    CheckoutReceiptPrintAction action,
+    Future<void> Function() print,
+  ) async {
+    if (!mounted || isReceiptPrintActionRunning) return;
+    updateState(() => activeReceiptPrintAction = action);
+    try {
+      await print();
+    } finally {
+      updateState(() => activeReceiptPrintAction = null);
+    }
   }
 
   @override

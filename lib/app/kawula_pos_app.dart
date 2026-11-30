@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kawula_pos/bootstrap/app_dependencies.dart';
 import 'package:kawula_pos/features/auth/presentation/bloc/auth_cubit.dart';
 import 'package:kawula_pos/features/auth/presentation/pages/auth_gate.dart';
+import 'package:kawula_pos/features/printer/domain/services/printer_service.dart';
 import 'package:kawula_pos/features/splash/presentation/pages/kawula_splash_screen.dart';
 import 'package:kawula_pos/theme/app_theme.dart';
 
@@ -32,7 +33,7 @@ class _KawulaPosAppState extends State<KawulaPosApp> {
   @override
   Widget build(BuildContext context) {
     final dependencies = widget.dependencies;
-    return BlocProvider(
+    final app = BlocProvider(
       create: (_) => AuthCubit(
         dependencies.authRepository,
         sessionExpiryHandler: dependencies.sessionExpiryHandler,
@@ -59,6 +60,12 @@ class _KawulaPosAppState extends State<KawulaPosApp> {
           ),
         ),
       ),
+    );
+    final printerService = dependencies.printerService;
+    if (printerService == null) return app;
+    return RepositoryProvider<PrinterService>.value(
+      value: printerService,
+      child: app,
     );
   }
 }
