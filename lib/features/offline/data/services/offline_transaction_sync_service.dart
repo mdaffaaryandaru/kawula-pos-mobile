@@ -20,12 +20,13 @@ enum _SyncResult {
   success,
   failed,
   needsReconciliation,
-  stopPin,
   stopAuthentication,
-  stopAuthorization,
+  stopPin,
 }
 
 class OfflineTransactionSyncService implements OfflineTransactionSync {
+  static bool _syncInProgress = false;
+
   OfflineTransactionSyncService(
     this._repository,
     this._dao, {
@@ -71,8 +72,11 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
         'PIN wajib dimasukkan untuk pengiriman data.',
       );
     }
-    if (_isSyncing) {
-      final queue = await _dao.getUnresolvedByOwner(ownerUserId);
+    if (_isSyncing || _syncInProgress) {
+      final queue = await _dao.getUnresolvedByOwnerAndOutlet(
+        ownerUserId: ownerUserId,
+        outletId: outletId,
+      );
       return _summaryFor(
         queue,
         stopped: true,
@@ -81,12 +85,16 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
     }
 
     _isSyncing = true;
+    _syncInProgress = true;
     var successCount = 0;
     var failedCount = 0;
     String? stopReason;
 
     try {
-      var queue = await _dao.getUnresolvedByOwner(ownerUserId);
+      var queue = await _dao.getUnresolvedByOwnerAndOutlet(
+        ownerUserId: ownerUserId,
+        outletId: outletId,
+      );
       if (queue.isEmpty) {
         return _summaryFor(queue, stopped: false, stopReason: null);
       }
@@ -108,37 +116,28 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
       for (final transaction in stuckSyncing) {
         await _dao.updateTransactionStatus(
           localId: transaction.localId,
-          status: OfflineTransactionStatus.needsReconciliation,
-          lastError: 'Proses pengiriman data sebelumnya terputus saat transaksi berstatus syncing. Verifikasi transaksi di server sebelum tindakan lanjutan.',
+          status: OfflineTransactionStatus.pendingSync,
+          lastError: 'Proses pengiriman sebelumnya terhenti. Transaksi dipulihkan untuk dicoba kembali.',
         );
       }
 
-      queue = await _dao.getUnresolvedByOwner(ownerUserId);
-      final needsReconciliation = queue
+      queue = await _dao.getUnresolvedByOwnerAndOutlet(
+        ownerUserId: ownerUserId,
+        outletId: outletId,
+      );
+      final syncableRecords = queue
           .where(
             (transaction) =>
                 transaction.status ==
-                OfflineTransactionStatus.needsReconciliation.databaseValue,
-          )
-          .toList(growable: false);
-      if (needsReconciliation.isNotEmpty) {
-        return _summaryFor(
-          queue,
-          existingFailedCount: existingFailedCount,
-          stopped: true,
-          stopReason: 'Terdapat transaksi yang menunggu pencocokan.',
-        );
-      }
-
-      final pendingRecords = queue
-          .where(
-            (transaction) =>
+                    OfflineTransactionStatus.pendingSync.databaseValue ||
                 transaction.status ==
-                OfflineTransactionStatus.pendingSync.databaseValue,
+                    OfflineTransactionStatus.failed.databaseValue ||
+                transaction.status ==
+                    OfflineTransactionStatus.needsReconciliation.databaseValue,
           )
           .toList(growable: false);
 
-      if (pendingRecords.isNotEmpty) {
+      if (syncableRecords.isNotEmpty) {
         try {
           final activeShift = await _activeShiftsRepository.getActive();
           if (activeShift == null ||
@@ -152,7 +151,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
               stopReason: 'Pengiriman data memerlukan shift aktif online pada outlet yang sedang dipakai. Shift asal transaksi tetap tersimpan sebagai riwayat.',
             );
           }
-          if (pendingRecords.any(
+          if (syncableRecords.any(
             (record) => record.shiftId != activeShift.id,
           )) {
             return _summaryFor(
@@ -172,7 +171,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
         }
       }
 
-      for (final record in pendingRecords) {
+      for (final record in syncableRecords) {
         final payload = _decodePayload(record.payloadJson);
         if (payload == null) {
           await _dao.updateTransactionStatus(
@@ -215,28 +214,25 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
             failedCount++;
             break;
           case _SyncResult.needsReconciliation:
-            stopReason =
-                'Respons server tidak dapat dipastikan dan antrean dihentikan.';
-            break;
-          case _SyncResult.stopPin:
-            stopReason =
-                'PIN ditolak. Masukkan PIN yang benar untuk mencoba kembali.';
+            failedCount++;
             break;
           case _SyncResult.stopAuthentication:
             stopReason = 'Sesi autentikasi kedaluwarsa.';
             break;
-          case _SyncResult.stopAuthorization:
-            failedCount++;
-            stopReason = 'Akses ditolak oleh server.';
+          case _SyncResult.stopPin:
+            stopReason = 'PIN kasir ditolak.';
             break;
         }
 
-        if (result != _SyncResult.success && result != _SyncResult.failed) {
+        if (result == _SyncResult.stopAuthentication) {
           break;
         }
       }
 
-      final remainingQueue = await _dao.getUnresolvedByOwner(ownerUserId);
+      final remainingQueue = await _dao.getUnresolvedByOwnerAndOutlet(
+        ownerUserId: ownerUserId,
+        outletId: outletId,
+      );
       return _summaryFor(
         remainingQueue,
         successCount: successCount,
@@ -247,6 +243,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
       );
     } finally {
       _isSyncing = false;
+      _syncInProgress = false;
     }
   }
 
@@ -314,7 +311,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
         openBill: openBill,
         memberId: _asString(payload['member_id']),
         tableNumber: _asString(payload['table_number']),
-        notes: _asString(payload['notes']),
+        notes: _appendOfflineMarker(_asString(payload['notes'])),
       );
 
       final remoteId = result.id.trim();
@@ -347,10 +344,9 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
       if (_isPinRejection(error)) {
         await _dao.updateTransactionStatus(
           localId: transaction.localId,
-          status: OfflineTransactionStatus.pendingSync,
+          status: OfflineTransactionStatus.needsReconciliation,
           lastError:
-              'PIN kasir ditolak (${error.statusCode}: ${error.message}). '
-              'Pengiriman data dihentikan.',
+              'PIN kasir ditolak (${error.statusCode}: ${error.message}).',
         );
         return _SyncResult.stopPin;
       }
@@ -360,7 +356,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
           status: OfflineTransactionStatus.failed,
           lastError: error.message,
         );
-        return _SyncResult.stopAuthorization;
+        return _SyncResult.failed;
       }
       if (error.statusCode == 400) {
         await _dao.updateTransactionStatus(
@@ -555,5 +551,11 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
     final status = error.statusCode;
     if (status != 400 && status != 403) return false;
     return _knownPinRejectedMessages.contains(_normalizeMessage(error.message));
+  }
+
+  String _appendOfflineMarker(String? notes) {
+    final trimmedNotes = notes?.trim() ?? '';
+    if (trimmedNotes.endsWith('(offline)')) return trimmedNotes;
+    return trimmedNotes.isEmpty ? '(offline)' : '$trimmedNotes (offline)';
   }
 }

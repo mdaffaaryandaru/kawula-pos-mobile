@@ -29,7 +29,7 @@ void main() {
     required String ownerUserId,
     required String outletId,
     required OfflineTransactionStatus status,
-    String shiftId = 'shift-1',
+    String shiftId = 'server-shift',
     String transactionType = 'sale',
     Object payload = const {},
     Object receiptSnapshot = const {},
@@ -40,7 +40,9 @@ void main() {
       outletId: outletId,
       shiftId: shiftId,
       transactionType: transactionType,
-      payload: payload,
+      payload: payload is Map
+          ? {...payload, 'outlet_id': payload['outlet_id'] ?? outletId}
+          : payload,
       receiptSnapshot: receiptSnapshot,
       lastError: lastError,
       createdAtLocal: DateTime.now().add(
@@ -134,7 +136,7 @@ void main() {
       expect(summary.successCount, 2);
       expect(summary.stopped, isFalse);
       expect(delegate.calls, ['product-1', 'product-2']);
-      expect(delegate.notes, ['Pesanan dibungkus', null]);
+      expect(delegate.notes, ['Pesanan dibungkus (offline)', '(offline)']);
       expect(rows.every((row) => row.status == 'synced'), isTrue);
       expect(rows.map((row) => row.remoteTransactionId), [
         'server-1',
@@ -142,6 +144,92 @@ void main() {
       ]);
     },
   );
+
+  test('retries eligible statuses, skips terminal statuses, and appends offline note once', () async {
+    await insertTransaction(
+      localId: 'OFF-note-null',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.pendingSync,
+      payload: _validPayload('product-null-note'),
+    );
+    await insertTransaction(
+      localId: 'OFF-note-empty',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.failed,
+      lastError: 'Previous error',
+      payload: _validPayload('product-empty-note', notes: '  '),
+    );
+    await insertTransaction(
+      localId: 'OFF-note-tagged',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.needsReconciliation,
+      payload: _validPayload(
+        'product-tagged-note',
+        notes: 'Catatan pelanggan (offline) ',
+      ),
+    );
+    await insertTransaction(
+      localId: 'OFF-already-synced',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.synced,
+      payload: _validPayload('product-already-synced'),
+    );
+    await insertTransaction(
+      localId: 'OFF-manually-resolved',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.resolvedManually,
+      payload: _validPayload('product-manually-resolved'),
+    );
+
+    final summary = await service.syncOfflineTransactions(
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      role: 'Kasir',
+      pin: '1234',
+    );
+
+    expect(summary.successCount, 3);
+    expect(summary.stopped, isFalse);
+    expect(delegate.calls, [
+      'product-null-note',
+      'product-empty-note',
+      'product-tagged-note',
+    ]);
+    expect(delegate.notes, [
+      '(offline)',
+      '(offline)',
+      'Catatan pelanggan (offline)',
+    ]);
+
+    final rows = await database.offlineTransactionsDao.getTransactionsByOwner(
+      'cashier-1',
+    );
+    expect(rows.map((row) => row.status), [
+      'synced',
+      'synced',
+      'synced',
+      'synced',
+      'resolved_manually',
+    ]);
+    expect(rows[1].payloadJson, contains('"notes":"  "'));
+    expect(
+      rows[2].payloadJson,
+      contains('"notes":"Catatan pelanggan (offline) "'),
+    );
+
+    await service.syncOfflineTransactions(
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      role: 'Kasir',
+      pin: '1234',
+    );
+    expect(delegate.calls.length, 3);
+  });
 
   test('Admin syncs only its own transactions for the active outlet', () async {
     await insertTransaction(
@@ -327,38 +415,42 @@ void main() {
     expect(delegate.calls, ['product-1']);
   });
 
-  test(
-    'recovers stale syncing before checking existing reconciliation',
-    () async {
-      await insertTransaction(
-        localId: 'OFF-stale',
-        ownerUserId: 'cashier-1',
-        outletId: 'outlet-1',
-        status: OfflineTransactionStatus.syncing,
-      );
-      await insertTransaction(
-        localId: 'OFF-needs-review',
-        ownerUserId: 'cashier-1',
-        outletId: 'outlet-1',
-        status: OfflineTransactionStatus.needsReconciliation,
-      );
+  test('recovers stale syncing and retries reconciliation records', () async {
+    await insertTransaction(
+      localId: 'OFF-stale',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.syncing,
+      payload: _validPayload('product-stale'),
+    );
+    await insertTransaction(
+      localId: 'OFF-needs-review',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.needsReconciliation,
+      payload: _validPayload('product-review'),
+    );
 
-      final summary = await service.syncOfflineTransactions(
-        ownerUserId: 'cashier-1',
-        outletId: 'outlet-1',
-        role: 'Kasir',
-        pin: '1234',
-      );
-      final stale = await database.offlineTransactionsDao
-          .getTransactionByLocalId('OFF-stale');
+    final summary = await service.syncOfflineTransactions(
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      role: 'Kasir',
+      pin: '1234',
+    );
+    final stale = await database.offlineTransactionsDao.getTransactionByLocalId(
+      'OFF-stale',
+    );
 
-      expect(summary.stopped, isTrue);
-      expect(summary.needsReconciliationCount, 2);
-      expect(stale?.status, 'needs_reconciliation');
-      expect(stale?.lastError, contains('sebelumnya terputus'));
-      expect(delegate.calls, isEmpty);
-    },
-  );
+    final review = await database.offlineTransactionsDao
+        .getTransactionByLocalId('OFF-needs-review');
+    expect(summary.stopped, isFalse);
+    expect(summary.successCount, 2);
+    expect(summary.needsReconciliationCount, 0);
+    expect(stale?.status, 'synced');
+    expect(stale?.lastError, isNull);
+    expect(review?.status, 'synced');
+    expect(delegate.calls, ['product-stale', 'product-review']);
+  });
 
   test(
     'does not recover syncing while another batch holds the sync lock',
@@ -393,7 +485,12 @@ void main() {
         pin: '1234',
       );
       await delegate.createStarted!.future;
-      final secondSummary = await service.syncOfflineTransactions(
+      final secondService = OfflineTransactionSyncService(
+        delegate,
+        database.offlineTransactionsDao,
+        activeShiftsRepository: shiftsRepository,
+      );
+      final secondSummary = await secondService.syncOfflineTransactions(
         ownerUserId: 'cashier-1',
         outletId: 'outlet-1',
         role: 'Kasir',
@@ -416,31 +513,30 @@ void main() {
     },
   );
 
-  test(
-    'summary keeps previously failed rows visible without pending rows',
-    () async {
-      await insertTransaction(
-        localId: 'OFF-already-failed',
-        ownerUserId: 'cashier-1',
-        outletId: 'outlet-1',
-        status: OfflineTransactionStatus.failed,
-        lastError: 'Business validation rejected',
-      );
+  test('retries previously failed rows', () async {
+    await insertTransaction(
+      localId: 'OFF-already-failed',
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      status: OfflineTransactionStatus.failed,
+      lastError: 'Business validation rejected',
+      payload: _validPayload('product-retry'),
+    );
 
-      final summary = await service.syncOfflineTransactions(
-        ownerUserId: 'cashier-1',
-        outletId: 'outlet-1',
-        role: 'Kasir',
-        pin: '1234',
-      );
+    final summary = await service.syncOfflineTransactions(
+      ownerUserId: 'cashier-1',
+      outletId: 'outlet-1',
+      role: 'Kasir',
+      pin: '1234',
+    );
 
-      expect(summary.successCount, 0);
-      expect(summary.failedCount, 0);
-      expect(summary.existingFailedCount, 1);
-      expect(summary.pendingCount, 0);
-      expect(summary.unresolvedCount, 1);
-    },
-  );
+    expect(summary.successCount, 1);
+    expect(summary.failedCount, 0);
+    expect(summary.existingFailedCount, 1);
+    expect(summary.pendingCount, 0);
+    expect(summary.unresolvedCount, 0);
+    expect(delegate.calls, ['product-retry']);
+  });
 
   test(
     'does not mark transaction synced without a remote transaction ID',
@@ -465,7 +561,14 @@ void main() {
           'paid_amount': 1000,
         },
       );
-      delegate.resultId = 'OFF-not-remote';
+      await insertTransaction(
+        localId: 'OFF-after-invalid-remote-id',
+        ownerUserId: 'cashier-1',
+        outletId: 'outlet-1',
+        status: OfflineTransactionStatus.pendingSync,
+        payload: _validPayload('product-after-invalid-id'),
+      );
+      delegate.resultIds[1] = 'OFF-not-remote';
 
       final summary = await service.syncOfflineTransactions(
         ownerUserId: 'cashier-1',
@@ -477,10 +580,20 @@ void main() {
         'OFF-invalid-remote-id',
       );
 
-      expect(summary.stopped, isTrue);
+      expect(summary.stopped, isFalse);
+      expect(summary.failedCount, 1);
+      expect(summary.successCount, 1);
       expect(summary.needsReconciliationCount, 1);
+      final rows = await database.offlineTransactionsDao.getTransactionsByOwner(
+        'cashier-1',
+      );
       expect(row?.status, 'needs_reconciliation');
       expect(row?.remoteTransactionId, isNull);
+      expect(rows.last.status, 'synced');
+      expect(delegate.calls, [
+        'product-1',
+        'product-after-invalid-id',
+      ]);
     },
   );
 
@@ -700,13 +813,25 @@ void main() {
       ]);
       expect(rows[0].payloadJson, invalidJson);
       expect(rows[0].lastError, contains('belum dikirim'));
-      expect(rows[1].payloadJson, jsonEncode(invalidItemsPayload));
+      expect(
+        rows[1].payloadJson,
+        jsonEncode({...invalidItemsPayload, 'outlet_id': 'outlet-1'}),
+      );
       expect(rows[1].lastError, contains('belum dikirim'));
-      expect(rows[2].payloadJson, jsonEncode(invalidVariantPayload));
+      expect(
+        rows[2].payloadJson,
+        jsonEncode({...invalidVariantPayload, 'outlet_id': 'outlet-1'}),
+      );
       expect(rows[2].lastError, contains('belum dikirim'));
-      expect(rows[3].payloadJson, jsonEncode(invalidTotalPayload));
+      expect(
+        rows[3].payloadJson,
+        jsonEncode({...invalidTotalPayload, 'outlet_id': 'outlet-1'}),
+      );
       expect(rows[3].lastError, contains('belum dikirim'));
-      expect(rows[4].payloadJson, jsonEncode(inconsistentPaymentPayload));
+      expect(
+        rows[4].payloadJson,
+        jsonEncode({...inconsistentPaymentPayload, 'outlet_id': 'outlet-1'}),
+      );
       expect(rows[4].lastError, contains('belum dikirim'));
       expect(jsonDecode(rows[0].receiptSnapshotJson), invalidJsonReceipt);
       expect(jsonDecode(rows[1].receiptSnapshotJson), invalidItemsReceipt);
@@ -723,79 +848,76 @@ void main() {
 
   for (final statusCode in [400, 403]) {
     test(
-      'stops the batch for an explicit account PIN rejection ($statusCode)',
+      'PIN rejection marks only that transaction failed and continues ($statusCode)',
       () async {
         await insertTransaction(
-      localId: 'OFF-pin',
-      ownerUserId: 'cashier-1',
-      outletId: 'outlet-1',
-      status: OfflineTransactionStatus.pendingSync,
-      payload: {
-        'outlet_id': 'outlet-1',
-        'items': [
-          {
-            'product_id': 'product-1',
-            'product_name': 'Kopi',
-            'quantity': 1,
-            'unit_price': 1000,
-            'selected_variants': const [],
+          localId: 'OFF-pin',
+          ownerUserId: 'cashier-1',
+          outletId: 'outlet-1',
+          status: OfflineTransactionStatus.pendingSync,
+          payload: {
+            'outlet_id': 'outlet-1',
+            'items': [
+              {
+                'product_id': 'product-1',
+                'product_name': 'Kopi',
+                'quantity': 1,
+                'unit_price': 1000,
+                'selected_variants': const [],
+              },
+            ],
+            'total_amount': 1100,
+            'service_charge': 50,
+            'payment_method': 'CASH',
+            'paid_amount': 1100,
           },
-        ],
-        'total_amount': 1100,
-        'service_charge': 50,
-        'payment_method': 'CASH',
-        'paid_amount': 1100,
-      },
-      receiptSnapshot: {'store_name': 'Kawula'},
-    );
+          receiptSnapshot: {'store_name': 'Kawula'},
+        );
         await insertTransaction(
-      localId: 'OFF-after-pin',
-      ownerUserId: 'cashier-1',
-      outletId: 'outlet-1',
-      status: OfflineTransactionStatus.pendingSync,
-      payload: {
-        'items': [
-          {
-            'product_id': 'product-after-pin',
-            'product_name': 'Teh',
-            'quantity': 1,
-            'unit_price': 600,
+          localId: 'OFF-after-pin',
+          ownerUserId: 'cashier-1',
+          outletId: 'outlet-1',
+          status: OfflineTransactionStatus.pendingSync,
+          payload: {
+            'items': [
+              {
+                'product_id': 'product-after-pin',
+                'product_name': 'Teh',
+                'quantity': 1,
+                'unit_price': 600,
+              },
+            ],
+            'total_amount': 600,
+            'payment_method': 'CASH',
+            'paid_amount': 600,
           },
-        ],
-        'total_amount': 600,
-        'payment_method': 'CASH',
-        'paid_amount': 600,
-      },
-    );
+        );
         delegate.failures[1] = ApiException(
           'PIN salah.',
           statusCode: statusCode,
         );
 
         final summary = await service.syncOfflineTransactions(
-      ownerUserId: 'cashier-1',
-      outletId: 'outlet-1',
-      role: 'Kasir',
-      pin: '1111',
-    );
+          ownerUserId: 'cashier-1',
+          outletId: 'outlet-1',
+          role: 'Kasir',
+          pin: '1111',
+        );
         final rows = await database.offlineTransactionsDao
             .getTransactionsByOwner('cashier-1');
 
-        expect(summary.failedCount, 0);
-        expect(summary.stopped, isTrue);
-        expect(summary.stopReason, contains('PIN ditolak'));
-        expect(rows.map((row) => row.status), [
-          'pending_sync',
-          'pending_sync',
-        ]);
+        expect(summary.failedCount, 1);
+        expect(summary.successCount, 1);
+        expect(summary.stopped, isFalse);
+        expect(rows.map((row) => row.status), ['failed', 'synced']);
         expect(rows.first.lastError, contains('PIN kasir ditolak'));
-        expect(delegate.calls, isEmpty);
+        expect(delegate.calls, ['product-after-pin']);
       },
     );
   }
 
   test(
-    'marks forbidden transactions failed and stops the current batch',
+    'marks forbidden transaction failed and continues the current batch',
     () async {
       await insertTransaction(
         localId: 'OFF-forbidden',
@@ -855,12 +977,11 @@ void main() {
       );
 
       expect(summary.failedCount, 1);
-      expect(summary.stopped, isTrue);
-      expect(summary.stopReason, contains('Akses ditolak'));
+      expect(summary.stopped, isFalse);
       expect(rows.first.status, 'failed');
       expect(rows.first.lastError, contains('Akses ditolak'));
-      expect(rows.last.status, 'pending_sync');
-      expect(delegate.calls, isEmpty);
+      expect(rows.last.status, 'synced');
+      expect(delegate.calls, ['product-after-forbidden']);
 
       await service.syncOfflineTransactions(
         ownerUserId: 'cashier-1',
@@ -872,9 +993,9 @@ void main() {
       rows = await database.offlineTransactionsDao.getTransactionsByOwner(
         'cashier-1',
       );
-      expect(rows.first.status, 'failed');
+      expect(rows.first.status, 'synced');
       expect(rows.last.status, 'synced');
-      expect(delegate.calls, ['product-after-forbidden']);
+      expect(delegate.calls, ['product-after-forbidden', 'product-1']);
     },
   );
 
@@ -920,7 +1041,7 @@ void main() {
   });
 
   test(
-    'marks network timeout as needs_reconciliation and never auto retriggers',
+    'marks network timeout for retry and resends on the next explicit sync',
     () async {
       await insertTransaction(
         localId: 'OFF-timeout',
@@ -942,6 +1063,7 @@ void main() {
           'service_charge': 50,
           'payment_method': 'CASH',
           'paid_amount': 1100,
+          'notes': 'Catatan coba ulang',
         },
         receiptSnapshot: {'store_name': 'Kawula'},
       );
@@ -958,21 +1080,56 @@ void main() {
       )).single;
 
       expect(summary.needsReconciliationCount, 1);
-      expect(summary.stopped, isTrue);
+      expect(summary.stopped, isFalse);
       expect(row.status, 'needs_reconciliation');
+      final retried = await service.syncOfflineTransactions(
+        ownerUserId: 'cashier-1',
+        outletId: 'outlet-1',
+        role: 'Kasir',
+        pin: '1234',
+      );
+      expect(retried.successCount, 1);
+      expect(
+        (await database.offlineTransactionsDao.getTransactionsByOwner(
+          'cashier-1',
+        )).single.status,
+        'synced',
+      );
+      expect(delegate.attemptedNotes, [
+        'Catatan coba ulang (offline)',
+        'Catatan coba ulang (offline)',
+      ]);
     },
   );
 }
 
 int insertTransactionCallCount = 0;
 
+Map<String, Object?> _validPayload(String productId, {String? notes}) => {
+  'items': [
+    {
+      'product_id': productId,
+      'product_name': productId,
+      'quantity': 1,
+      'unit_price': 1000,
+      'selected_variants': const [],
+    },
+  ],
+  'total_amount': 1000,
+  'service_charge': 0,
+  'payment_method': 'CASH',
+  'paid_amount': 1000,
+  'notes': notes,
+};
+
 class _FakeCheckoutRepository implements CheckoutRepository {
   final List<String> calls = <String>[];
   final List<String?> notes = <String?>[];
+  final List<String?> attemptedNotes = <String?>[];
   final Map<int, Object> failures = <int, Object>{};
+  final Map<int, String> resultIds = <int, String>{};
   Completer<void>? createGate;
   Completer<void>? createStarted;
-  String? resultId;
   int _callCount = 0;
   int get createTransactionCalls => _callCount;
 
@@ -1048,12 +1205,13 @@ class _FakeCheckoutRepository implements CheckoutRepository {
     final call = _callCount;
     createStarted?.complete();
     await createGate?.future;
+    attemptedNotes.add(notes);
     final failure = failures[call];
     if (failure != null) {
       throw failure;
     }
     final item = items.first;
-    final id = resultId ?? 'server-$call';
+    final id = resultIds[call] ?? 'server-$call';
     calls.add(item.product.id);
     this.notes.add(notes);
     return CheckoutResult(
