@@ -267,7 +267,10 @@ class _CashierNavigationPageState extends State<CashierNavigationPage>
   void _selectDestination(int index) {
     setState(() {
       _selectedIndex = index;
-      if (index == 2 || _pages[index] == null) _pages[index] = _pageAt(index);
+
+      if (index == 2 || _pages[index] == null) {
+        _pages[index] = _pageAt(index);
+      }
     });
   }
 

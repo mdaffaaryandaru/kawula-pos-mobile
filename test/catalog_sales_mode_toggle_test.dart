@@ -67,13 +67,20 @@ void main() {
     await pumpBanner(tester);
 
     await tester.tap(find.byKey(const ValueKey('sales-mode-switch')));
+    await tester.pump();
+
+    expect(find.text('PERHATIAN!'), findsOneWidget);
+    expect(salesModeController.mode, OfflineSalesMode.automatic);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
+    expect(find.text('PERHATIAN!'), findsNothing);
     expect(salesModeController.mode, OfflineSalesMode.forceOffline);
     expect(find.text('Offline'), findsOneWidget);
     expect(
       find.text(
-        'Transaksi baru disimpan secara lokal. Sinkronisasi manual '
+        'Transaksi baru tersimpan di perangkat. Sinkronisasi manual '
         'tetap diperbolehkan.',
       ),
       findsOneWidget,
@@ -113,6 +120,12 @@ void main() {
     expect(networkStatusController.status, OfflineNetworkStatus.online);
 
     await tester.tap(find.byKey(const ValueKey('sales-mode-switch')));
+    await tester.pump();
+
+    expect(salesModeController.mode, OfflineSalesMode.automatic);
+    expect(find.text('PERHATIAN!'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
     expect(salesModeController.mode, OfflineSalesMode.forceOffline);
@@ -227,7 +240,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('2 transaksi menunggu sinkronisasi.'), findsOneWidget);
+    expect(find.text('2 transaksi Menunggu dikirim.'), findsOneWidget);
     await tester.tap(find.text('Sinkronkan'));
     expect(openedQueue, isTrue);
   });
@@ -253,7 +266,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('2 transaksi menunggu sinkronisasi.'), findsNothing);
+    expect(find.text('2 transaksi Menunggu dikirim.'), findsNothing);
     expect(find.text('Sinkronkan'), findsNothing);
   });
 
@@ -275,7 +288,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('2 transaksi menunggu sinkronisasi.'), findsOneWidget);
+    expect(find.text('2 transaksi Menunggu dikirim.'), findsOneWidget);
     await tester.tap(find.text('Sinkronkan'));
     expect(openedQueue, isTrue);
   });

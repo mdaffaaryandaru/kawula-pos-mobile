@@ -344,7 +344,7 @@ class OfflineTransactionSyncService implements OfflineTransactionSync {
       if (_isPinRejection(error)) {
         await _dao.updateTransactionStatus(
           localId: transaction.localId,
-          status: OfflineTransactionStatus.needsReconciliation,
+          status: OfflineTransactionStatus.pendingSync,
           lastError:
               'PIN kasir ditolak (${error.statusCode}: ${error.message}).',
         );

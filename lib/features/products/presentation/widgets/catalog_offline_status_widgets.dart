@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_network_status_controller.dart';
 import 'package:kawula_pos/features/offline/domain/services/offline_sales_mode_controller.dart';
+import 'package:kawula_pos/features/offline/presentation/widgets/force_offline_warning_dialog.dart';
 import 'package:kawula_pos/framework/core/network/network_error_handler.dart';
 import 'package:kawula_pos/theme/app_colors.dart';
 
@@ -286,7 +287,55 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
     BuildContext context, {
     required bool isForceOffline,
     required String description,
-  }) => Column(
+  }) => _SalesModeControl(
+    salesModeController: salesModeController,
+    isForceOffline: isForceOffline,
+    description: description,
+  );
+}
+
+class _SalesModeControl extends StatefulWidget {
+  const _SalesModeControl({
+    required this.salesModeController,
+    required this.isForceOffline,
+    required this.description,
+  });
+
+  final OfflineSalesModeController salesModeController;
+  final bool isForceOffline;
+  final String description;
+
+  @override
+  State<_SalesModeControl> createState() => _SalesModeControlState();
+}
+
+class _SalesModeControlState extends State<_SalesModeControl> {
+  bool _isShowingForceOfflineWarning = false;
+
+  Future<void> _onModeChanged(bool isForceOffline) async {
+    if (!isForceOffline) {
+      widget.salesModeController.setMode(OfflineSalesMode.automatic);
+      return;
+    }
+    if (_isShowingForceOfflineWarning) return;
+
+    _isShowingForceOfflineWarning = true;
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const ForceOfflineWarningDialog(),
+      );
+      if (!mounted || confirmed != true) return;
+      widget.salesModeController.setMode(OfflineSalesMode.forceOffline);
+    } finally {
+      if (mounted) {
+        setState(() => _isShowingForceOfflineWarning = false);
+      }
+    }
+  }
+
+  Widget _buildSalesModeControl() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Row(
@@ -300,7 +349,7 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 Text(
-                  isForceOffline ? 'Offline' : 'Otomatis',
+                  widget.isForceOffline ? 'Offline' : 'Otomatis',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],
@@ -308,18 +357,17 @@ class CatalogOfflineStatusBanner extends StatelessWidget {
           ),
           Switch(
             key: const ValueKey('sales-mode-switch'),
-            value: isForceOffline,
-            onChanged: (value) => salesModeController.setMode(
-              value
-                  ? OfflineSalesMode.forceOffline
-                  : OfflineSalesMode.automatic,
-            ),
+            value: widget.isForceOffline,
+            onChanged: _isShowingForceOfflineWarning ? null : _onModeChanged,
           ),
         ],
       ),
-      Text(description, style: Theme.of(context).textTheme.bodySmall),
+      Text(widget.description, style: Theme.of(context).textTheme.bodySmall),
     ],
   );
+
+  @override
+  Widget build(BuildContext context) => _buildSalesModeControl();
 }
 
 class OfflineSalesStatusPanel extends StatelessWidget {
